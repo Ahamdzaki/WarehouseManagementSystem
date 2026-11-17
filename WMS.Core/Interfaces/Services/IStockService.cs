@@ -18,6 +18,8 @@ public interface IStockService
 
     Task StockInAsync(StockInRequest request);
 
+    Task StockOutAsync(StockOutRequest request);
+
     Task AdjustAsync(StockAdjustmentRequest request);
 
     Task<List<StockMovementResponse>> GetMovementsAsync(Guid? productId);

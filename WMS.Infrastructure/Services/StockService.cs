@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.EntityFrameworkCore;
 using WMS.Core.DTOs;
 using WMS.Core.Entities;
 using WMS.Core.Enums;
@@ -83,6 +84,39 @@ public class StockService : IStockService
             request.Note ?? "Goods received.");
 
         await _productRepository.SaveChangesAsync();
+    }
+
+    // Remove goods from the warehouse.
+    public async Task StockOutAsync(StockOutRequest request)
+    {
+        if (request.Quantity <= 0)
+            throw new ArgumentException(
+                "Stock-out quantity must be greater than zero.");
+
+        var product =
+            await _productRepository.GetByIdAsync(request.ProductId);
+
+        if (product == null || !product.IsActive)
+            throw new ArgumentException(
+                "Product does not exist or is inactive.");
+
+        await RecordMovementAsync(
+            product,
+            StockMovementType.StockOut,
+            -request.Quantity,
+            request.Reference,
+            request.Note ?? "Goods removed from stock.");
+
+        try
+        {
+            await _productRepository.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException(
+                "The product stock was changed by someone else. " +
+                "Please reload and try again.");
+        }
     }
 
     // Correct the stock after counting, damage or loss.

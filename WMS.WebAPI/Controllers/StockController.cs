@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
+using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Services;
 
 namespace WMS.WebAPI.Controllers;
@@ -50,6 +51,27 @@ public class StockController : ControllerBase
         await _stockService.StockInAsync(request);
 
         return Ok(new { message = "Stock received successfully." });
+    }
+
+    // POST: api/Stock/out
+    [HttpPost("out")]
+    public async Task<IActionResult> StockOut(
+        StockOutRequest request)
+    {
+        try
+        {
+            await _stockService.StockOutAsync(request);
+
+            return Ok(new { message = "Stock removed successfully." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (BusinessRuleException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 
     // POST: api/Stock/adjust

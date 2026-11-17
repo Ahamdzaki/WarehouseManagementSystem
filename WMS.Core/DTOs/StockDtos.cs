@@ -18,6 +18,21 @@ public class StockInRequest
     public string? Note { get; set; }
 }
 
+public class StockOutRequest
+{
+    [Required]
+    public Guid ProductId { get; set; }
+
+    [Range(typeof(decimal), "0.001", "999999999999999.999")]
+    public decimal Quantity { get; set; }
+
+    [MaxLength(100)]
+    public string? Reference { get; set; }
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
+}
+
 public class StockAdjustmentRequest
 {
     [Required]
