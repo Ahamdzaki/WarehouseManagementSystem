@@ -53,6 +53,7 @@ namespace WMS.Infrastructure.Services
             customer.CustomerName = request.CustomerName.Trim();
             customer.Address = request.Address;
             customer.PhoneNumber = request.PhoneNumber;
+            customer.IsActive = request.IsActive;
             customer.UpdatedAt = DateTime.UtcNow;
 
             await _customerRepository.SaveChangesAsync();
@@ -68,20 +69,6 @@ namespace WMS.Infrastructure.Services
                 return false;
 
             await _customerRepository.DeleteAsync(customer);   // sets IsActive = false
-            customer.UpdatedAt = DateTime.UtcNow;
-            await _customerRepository.SaveChangesAsync();
-
-            return true;
-        }
-
-        public async Task<bool> ActivateAsync(Guid id)
-        {
-            var customer = await _customerRepository.GetByIdAsync(id);
-
-            if (customer == null)
-                return false;
-
-            customer.IsActive = true;
             customer.UpdatedAt = DateTime.UtcNow;
             await _customerRepository.SaveChangesAsync();
 

@@ -33,10 +33,7 @@ public class ProductService : IProductService
     {
         var product = await _productRepository.GetByIdAsync(id);
 
-        if (product == null || !product.IsActive)
-            return null;
-
-        return ToResponse(product);
+        return product == null ? null : ToResponse(product);
     }
 
     // Create a new product.
@@ -112,7 +109,7 @@ public class ProductService : IProductService
     {
         var product = await _productRepository.GetByIdAsync(id);
 
-        if (product == null || !product.IsActive)
+        if (product == null)
             return null;
 
         if (!await _productRepository.CategoryExistsAsync(request.CategoryId))
@@ -133,6 +130,7 @@ public class ProductService : IProductService
 
         product.PurchasePrice = request.PurchasePrice;
         product.SellingPrice = request.SellingPrice;
+        product.IsActive = request.IsActive;
 
         // Stock is not changed through product update.
         product.UpdatedAt = DateTime.UtcNow;
@@ -155,25 +153,6 @@ public class ProductService : IProductService
 
         await _productRepository.DeleteAsync(product);
 
-        product.UpdatedAt = DateTime.UtcNow;
-
-        await _productRepository.SaveChangesAsync();
-
-        return true;
-    }
-
-    // Reactivate a product.
-    public async Task<bool> ActivateAsync(Guid id)
-    {
-        var product = await _productRepository.GetByIdAsync(id);
-
-        if (product == null)
-            return false;
-
-        if (product.IsActive)
-            return true;
-
-        product.IsActive = true;
         product.UpdatedAt = DateTime.UtcNow;
 
         await _productRepository.SaveChangesAsync();

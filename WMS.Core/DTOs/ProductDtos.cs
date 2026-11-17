@@ -25,7 +25,7 @@ public class CreateProductRequest
     public decimal OpeningStock { get; set; }
 }
 
-// No stock and no IsActive here: PUT can't change them.
+// Stock is excluded: it must be changed through stock operations.
 public class UpdateProductRequest
 {
     [Required]
@@ -43,6 +43,8 @@ public class UpdateProductRequest
 
     [Range(0, 1000000000)]
     public decimal SellingPrice { get; set; }
+
+    public bool IsActive { get; set; }
 }
 
 public class ProductResponse

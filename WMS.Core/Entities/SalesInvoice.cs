@@ -24,6 +24,18 @@ public class SalesInvoice
 
     public decimal PaidAmount { get; set; }
 
+    // Frozen AFN-per-USD rate used by this invoice.
+    // Historical invoices do not read the latest exchange-rate table.
+    public decimal ExchangeRate { get; set; }
+
+    public DateTime ExchangeRateDate { get; set; }
+
+    // Converted totals frozen when the invoice is created or updated.
+    public decimal TotalAmountUsd { get; set; }
+    public decimal TotalAmountAfn { get; set; }
+    public decimal PaidAmountUsd { get; set; }
+    public decimal PaidAmountAfn { get; set; }
+
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
 
     [MaxLength(500)]

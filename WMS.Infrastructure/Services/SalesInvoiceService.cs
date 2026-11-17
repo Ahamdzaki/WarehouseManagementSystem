@@ -15,6 +15,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     private readonly ICustomerRepository _customerRepository;
     private readonly ICurrencyRepository _currencyRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IExchangeRateRepository _exchangeRateRepository;
     private readonly IStockService _stockService;
 
     public SalesInvoiceService(
@@ -22,12 +23,14 @@ public class SalesInvoiceService : ISalesInvoiceService
         ICustomerRepository customerRepository,
         ICurrencyRepository currencyRepository,
         IProductRepository productRepository,
+        IExchangeRateRepository exchangeRateRepository,
         IStockService stockService)
     {
         _invoiceRepository = invoiceRepository;
         _customerRepository = customerRepository;
         _currencyRepository = currencyRepository;
         _productRepository = productRepository;
+        _exchangeRateRepository = exchangeRateRepository;
         _stockService = stockService;
     }
 
@@ -51,13 +54,24 @@ public class SalesInvoiceService : ISalesInvoiceService
     public async Task<SalesInvoiceResponse> CreateAsync(
         CreateSalesInvoiceRequest request)
     {
-        var (customer, currency) = await LoadHeaderAsync(
-            request.CustomerId,
-            request.CurrencyId);
+        var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
+
+        var (customer, currency, exchangeRate, exchangeRateDate) =
+            await LoadHeaderAsync(
+                request.CustomerId,
+                request.CurrencyId,
+                invoiceDate);
 
         var items = await BuildItemsAsync(
             request.Items,
-            request.CurrencyId);
+            currency.CurrencyCode,
+            exchangeRate);
+
+        var totalAmount = items.Sum(i => i.TotalPrice);
+        var (totalAmountUsd, totalAmountAfn) = ConvertAmounts(
+            totalAmount,
+            currency.CurrencyCode,
+            exchangeRate);
 
         var invoice = new SalesInvoice
         {
@@ -70,13 +84,19 @@ public class SalesInvoiceService : ISalesInvoiceService
             CurrencyId = currency.CurrencyId,
             Currency = currency,
 
-            InvoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date,
+            InvoiceDate = invoiceDate,
             Notes = request.Notes,
 
             Status = InvoiceStatus.Draft,
 
             PaidAmount = 0,
-            TotalAmount = items.Sum(i => i.TotalPrice),
+            TotalAmount = totalAmount,
+            ExchangeRate = exchangeRate,
+            ExchangeRateDate = exchangeRateDate,
+            TotalAmountUsd = totalAmountUsd,
+            TotalAmountAfn = totalAmountAfn,
+            PaidAmountUsd = 0,
+            PaidAmountAfn = 0,
 
             CreatedAt = DateTime.UtcNow,
             Items = items
@@ -104,13 +124,25 @@ public class SalesInvoiceService : ISalesInvoiceService
             throw new BusinessRuleException(
                 "Only a draft invoice can be edited.");
 
-        var (customer, currency) = await LoadHeaderAsync(
-            request.CustomerId,
-            request.CurrencyId);
+        var invoiceDate =
+            (request.InvoiceDate ?? invoice.InvoiceDate).Date;
+
+        var (customer, currency, exchangeRate, exchangeRateDate) =
+            await LoadHeaderAsync(
+                request.CustomerId,
+                request.CurrencyId,
+                invoiceDate);
 
         var items = await BuildItemsAsync(
             request.Items,
-            request.CurrencyId);
+            currency.CurrencyCode,
+            exchangeRate);
+
+        var totalAmount = items.Sum(i => i.TotalPrice);
+        var (totalAmountUsd, totalAmountAfn) = ConvertAmounts(
+            totalAmount,
+            currency.CurrencyCode,
+            exchangeRate);
 
         invoice.CustomerId = customer.CustomerId;
         invoice.Customer = customer;
@@ -118,10 +150,12 @@ public class SalesInvoiceService : ISalesInvoiceService
         invoice.CurrencyId = currency.CurrencyId;
         invoice.Currency = currency;
 
-        invoice.InvoiceDate =
-            (request.InvoiceDate ?? invoice.InvoiceDate).Date;
+        invoice.InvoiceDate = invoiceDate;
 
         invoice.Notes = request.Notes;
+
+        invoice.ExchangeRate = exchangeRate;
+        invoice.ExchangeRateDate = exchangeRateDate;
 
         // Replace the old invoice items.
         invoice.Items.Clear();
@@ -129,7 +163,17 @@ public class SalesInvoiceService : ISalesInvoiceService
         foreach (var item in items)
             invoice.Items.Add(item);
 
-        invoice.TotalAmount = items.Sum(i => i.TotalPrice);
+        invoice.TotalAmount = totalAmount;
+        invoice.TotalAmountUsd = totalAmountUsd;
+        invoice.TotalAmountAfn = totalAmountAfn;
+
+        var (paidUsd, paidAfn) = ConvertAmounts(
+            invoice.PaidAmount,
+            currency.CurrencyCode,
+            exchangeRate);
+        invoice.PaidAmountUsd = paidUsd;
+        invoice.PaidAmountAfn = paidAfn;
+
         invoice.UpdatedAt = DateTime.UtcNow;
 
         await SaveAsync();
@@ -275,6 +319,14 @@ public class SalesInvoiceService : ISalesInvoiceService
                 $"The payment is larger than the remaining amount ({remaining}).");
 
         invoice.PaidAmount += amount;
+
+        var (paidUsd, paidAfn) = ConvertAmounts(
+            invoice.PaidAmount,
+            invoice.Currency?.CurrencyCode ?? string.Empty,
+            invoice.ExchangeRate);
+        invoice.PaidAmountUsd = paidUsd;
+        invoice.PaidAmountAfn = paidAfn;
+
         invoice.UpdatedAt = DateTime.UtcNow;
 
         await SaveAsync();
@@ -287,9 +339,10 @@ public class SalesInvoiceService : ISalesInvoiceService
     // ---------------------------------------------------------------
 
     // Load customer and currency.
-    private async Task<(Customer Customer, Currency Currency)> LoadHeaderAsync(
+    private async Task<(Customer Customer, Currency Currency, decimal ExchangeRate, DateTime ExchangeRateDate)> LoadHeaderAsync(
         Guid customerId,
-        Guid currencyId)
+        Guid currencyId,
+        DateTime invoiceDate)
     {
         var customer = await _customerRepository.GetByIdAsync(customerId);
 
@@ -303,13 +356,32 @@ public class SalesInvoiceService : ISalesInvoiceService
             throw new ArgumentException(
                 "Currency does not exist or is inactive.");
 
-        return (customer, currency);
+        var currencyCode = currency.CurrencyCode.Trim().ToUpperInvariant();
+
+        if (currencyCode != "USD" && currencyCode != "AFN")
+            throw new ArgumentException(
+                "Sales invoices support only USD or AFN currency.");
+
+        var usdRate = await _exchangeRateRepository
+            .GetUsdRateForDateAsync(invoiceDate);
+
+        if (usdRate == null)
+            throw new ArgumentException(
+                $"No USD exchange rate is available for {invoiceDate:yyyy-MM-dd}. " +
+                "Add an exchange-rate record before creating the invoice.");
+
+        return (
+            customer,
+            currency,
+            usdRate.Rate,
+            usdRate.EffectiveDate);
     }
 
     // Build invoice items.
     private async Task<List<SalesInvoiceItem>> BuildItemsAsync(
         List<SalesInvoiceItemRequest> lines,
-        Guid invoiceCurrencyId)
+        string invoiceCurrencyCode,
+        decimal exchangeRate)
     {
         var items = new List<SalesInvoiceItem>();
 
@@ -328,7 +400,10 @@ public class SalesInvoiceService : ISalesInvoiceService
             {
                 unitPrice = line.UnitPrice.Value;
             }
-            else if (product.CurrencyId == invoiceCurrencyId)
+            else if (string.Equals(
+                product.Currency?.CurrencyCode,
+                invoiceCurrencyCode,
+                StringComparison.OrdinalIgnoreCase))
             {
                 unitPrice = product.SellingPrice;
             }
@@ -339,6 +414,21 @@ public class SalesInvoiceService : ISalesInvoiceService
                     "Please enter the unit price.");
             }
 
+            var totalPrice = Math.Round(
+                line.Quantity * unitPrice,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            var (unitPriceUsd, unitPriceAfn) = ConvertAmounts(
+                unitPrice,
+                invoiceCurrencyCode,
+                exchangeRate);
+
+            var (totalPriceUsd, totalPriceAfn) = ConvertAmounts(
+                totalPrice,
+                invoiceCurrencyCode,
+                exchangeRate);
+
             items.Add(new SalesInvoiceItem
             {
                 ProductId = product.ProductId,
@@ -346,15 +436,61 @@ public class SalesInvoiceService : ISalesInvoiceService
 
                 Quantity = line.Quantity,
                 UnitPrice = unitPrice,
+                TotalPrice = totalPrice,
 
-                TotalPrice = Math.Round(
-                    line.Quantity * unitPrice,
-                    2,
-                    MidpointRounding.AwayFromZero)
+                UnitPriceUsd = unitPriceUsd,
+                UnitPriceAfn = unitPriceAfn,
+                TotalPriceUsd = totalPriceUsd,
+                TotalPriceAfn = totalPriceAfn
             });
         }
 
         return items;
+    }
+
+    // Converts an amount using the frozen invoice convention.
+    // 1 USD = exchangeRate AFN.
+    private static (decimal Usd, decimal Afn) ConvertAmounts(
+        decimal amount,
+        string currencyCode,
+        decimal exchangeRate)
+    {
+        if (exchangeRate <= 0)
+            throw new ArgumentException(
+                "The invoice exchange rate must be greater than zero.");
+
+        var code = currencyCode.Trim().ToUpperInvariant();
+
+        if (code == "USD")
+        {
+            var usd = Math.Round(
+                amount,
+                2,
+                MidpointRounding.AwayFromZero);
+            var afn = Math.Round(
+                amount * exchangeRate,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            return (usd, afn);
+        }
+
+        if (code == "AFN")
+        {
+            var afn = Math.Round(
+                amount,
+                2,
+                MidpointRounding.AwayFromZero);
+            var usd = Math.Round(
+                amount / exchangeRate,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            return (usd, afn);
+        }
+
+        throw new ArgumentException(
+            "Only USD and AFN invoice amounts can be converted.");
     }
 
     // Save changes and handle concurrency conflicts.
@@ -380,6 +516,37 @@ public class SalesInvoiceService : ISalesInvoiceService
             s.PaidAmount < s.TotalAmount ? PaymentStatus.PartiallyPaid :
             PaymentStatus.Paid;
 
+        var remainingAmount = s.TotalAmount - s.PaidAmount;
+
+        var totalUsd = s.TotalAmountUsd;
+        var totalAfn = s.TotalAmountAfn;
+        var paidUsd = s.PaidAmountUsd;
+        var paidAfn = s.PaidAmountAfn;
+
+        if (s.ExchangeRate > 0)
+        {
+            var currencyCode = s.Currency?.CurrencyCode ?? string.Empty;
+
+            if (totalUsd == 0 && totalAfn == 0)
+                (totalUsd, totalAfn) = ConvertAmounts(
+                    s.TotalAmount,
+                    currencyCode,
+                    s.ExchangeRate);
+
+            if (s.PaidAmount > 0 && paidUsd == 0 && paidAfn == 0)
+                (paidUsd, paidAfn) = ConvertAmounts(
+                    s.PaidAmount,
+                    currencyCode,
+                    s.ExchangeRate);
+        }
+
+        var (remainingUsd, remainingAfn) = s.ExchangeRate > 0
+            ? ConvertAmounts(
+                remainingAmount,
+                s.Currency?.CurrencyCode ?? string.Empty,
+                s.ExchangeRate)
+            : (0m, 0m);
+
         return new SalesInvoiceResponse
         {
             SalesInvoiceId = s.SalesInvoiceId,
@@ -395,7 +562,17 @@ public class SalesInvoiceService : ISalesInvoiceService
 
             TotalAmount = s.TotalAmount,
             PaidAmount = s.PaidAmount,
-            RemainingAmount = s.TotalAmount - s.PaidAmount,
+            RemainingAmount = remainingAmount,
+
+            ExchangeRate = s.ExchangeRate,
+            ExchangeRateDate = s.ExchangeRateDate,
+
+            TotalAmountUsd = totalUsd,
+            TotalAmountAfn = totalAfn,
+            PaidAmountUsd = paidUsd,
+            PaidAmountAfn = paidAfn,
+            RemainingAmountUsd = remainingUsd,
+            RemainingAmountAfn = remainingAfn,
 
             Status = s.Status.ToString(),
             PaymentStatus = paymentStatus.ToString(),
@@ -412,7 +589,12 @@ public class SalesInvoiceService : ISalesInvoiceService
 
                 Quantity = i.Quantity,
                 UnitPrice = i.UnitPrice,
-                TotalPrice = i.TotalPrice
+                TotalPrice = i.TotalPrice,
+
+                UnitPriceUsd = i.UnitPriceUsd,
+                UnitPriceAfn = i.UnitPriceAfn,
+                TotalPriceUsd = i.TotalPriceUsd,
+                TotalPriceAfn = i.TotalPriceAfn
             }).ToList()
         };
     }

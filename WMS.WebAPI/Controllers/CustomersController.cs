@@ -65,15 +65,5 @@ namespace WMS.WebAPI.Controllers
             return NoContent();
         }
 
-        [HttpPost("{id:guid}/activate")]
-        public async Task<IActionResult> ActivateCustomer(Guid id)
-        {
-            var ok = await _customerService.ActivateAsync(id);
-
-            if (!ok)
-                return NotFound();
-
-            return NoContent();
-        }
     }
 }

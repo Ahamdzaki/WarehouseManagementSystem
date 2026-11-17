@@ -14,6 +14,4 @@ public interface IProductService
     Task<ProductResponse?> UpdateAsync(Guid id, UpdateProductRequest request);
 
     Task<bool> DeleteAsync(Guid id);
-
-    Task<bool> ActivateAsync(Guid id);
 }

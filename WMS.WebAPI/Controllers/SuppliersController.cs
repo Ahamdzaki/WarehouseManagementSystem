@@ -75,15 +75,4 @@ public class SuppliersController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/Suppliers/{id}/activate
-    [HttpPost("{id:guid}/activate")]
-    public async Task<IActionResult> ActivateSupplier(Guid id)
-    {
-        var activated = await _supplierService.ActivateAsync(id);
-
-        if (!activated)
-            return NotFound();
-
-        return NoContent();
-    }
 }

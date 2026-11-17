@@ -26,6 +26,30 @@ namespace WMS.Infrastructure.Repositories
             return await _context.ExchangeRates.FindAsync(id);
         }
 
+        // Find the latest USD rate that was effective on or before the invoice date.
+        public async Task<ExchangeRate?> GetUsdRateForDateAsync(DateTime effectiveDate)
+        {
+            var date = effectiveDate.Date;
+
+            return await _context.ExchangeRates
+                .Where(r => r.EffectiveDate <= date)
+                .Join(
+                    _context.Currencies,
+                    r => r.CurrencyId,
+                    c => c.CurrencyId,
+                    (r, c) => new { Rate = r, CurrencyCode = c.CurrencyCode })
+                .Where(x => x.CurrencyCode == "USD" &&
+                            _context.Currencies
+                                .Where(c => c.CurrencyId == x.Rate.CurrencyId)
+                                .Select(c => c.IsActive)
+                                .FirstOrDefault() &&
+                            x.Rate.Rate > 0)
+                .OrderByDescending(x => x.Rate.EffectiveDate)
+                .ThenByDescending(x => x.Rate.CreatedAt)
+                .Select(x => x.Rate)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task AddAsync(ExchangeRate exchangeRate)
         {
             await _context.ExchangeRates.AddAsync(exchangeRate);

@@ -14,6 +14,4 @@ public interface ISupplierService
     Task<SupplierResponse?> UpdateAsync(Guid id, UpdateSupplierRequest request);
 
     Task<bool> DeleteAsync(Guid id);
-
-    Task<bool> ActivateAsync(Guid id);
 }

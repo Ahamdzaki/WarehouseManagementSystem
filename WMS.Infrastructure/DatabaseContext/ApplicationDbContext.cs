@@ -148,6 +148,26 @@ public class ApplicationDbContext
             .Property(s => s.PaidAmount)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.TotalAmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.TotalAmountAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.PaidAmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.PaidAmountAfn)
+            .HasPrecision(18, 2);
+
         modelBuilder.Entity<SalesInvoiceItem>()
             .Property(i => i.Quantity)
             .HasPrecision(18, 3);
@@ -158,6 +178,22 @@ public class ApplicationDbContext
 
         modelBuilder.Entity<SalesInvoiceItem>()
             .Property(i => i.TotalPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.UnitPriceUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.UnitPriceAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.TotalPriceUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.TotalPriceAfn)
             .HasPrecision(18, 2);
 
         // =====================================

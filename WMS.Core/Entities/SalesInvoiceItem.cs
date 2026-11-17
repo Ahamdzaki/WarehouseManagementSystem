@@ -20,8 +20,15 @@ namespace WMS.Core.Entities
         // Selling price of one unit at the time of sale
         public decimal UnitPrice { get; set; }
 
-        // Total price (Quantity * UnitPrice)
+        // Total price (Quantity * UnitPrice) in the invoice currency
         public decimal TotalPrice { get; set; }
+
+        // Frozen USD/AFN values for this invoice line.
+        public decimal UnitPriceUsd { get; set; }
+        public decimal UnitPriceAfn { get; set; }
+        public decimal TotalPriceUsd { get; set; }
+        public decimal TotalPriceAfn { get; set; }
+
         // The invoice this item belongs to
         public SalesInvoice? SalesInvoice { get; set; }
 

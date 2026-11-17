@@ -9,6 +9,5 @@ namespace WMS.Core.Interfaces.Services
         Task<CustomerResponse> CreateAsync(CreateCustomerRequest request);
         Task<CustomerResponse?> UpdateAsync(Guid id, UpdateCustomerRequest request);
         Task<bool> DeleteAsync(Guid id);
-        Task<bool> ActivateAsync(Guid id);
     }
 }

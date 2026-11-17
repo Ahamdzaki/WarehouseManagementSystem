@@ -47,8 +47,16 @@ public class SalesInvoiceItemResponse
     public Guid ProductId { get; set; }
     public string? ProductName { get; set; }
     public decimal Quantity { get; set; }
+
+    // Selected invoice-currency values.
     public decimal UnitPrice { get; set; }
     public decimal TotalPrice { get; set; }
+
+    // Historical USD and AFN values.
+    public decimal UnitPriceUsd { get; set; }
+    public decimal UnitPriceAfn { get; set; }
+    public decimal TotalPriceUsd { get; set; }
+    public decimal TotalPriceAfn { get; set; }
 }
 
 public class SalesInvoiceResponse
@@ -67,6 +75,18 @@ public class SalesInvoiceResponse
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RemainingAmount { get; set; }
+
+    // Exchange rate frozen on the invoice: 1 USD = this many AFN.
+    public decimal ExchangeRate { get; set; }
+    public DateTime ExchangeRateDate { get; set; }
+
+    // Historical amounts in both currencies.
+    public decimal TotalAmountUsd { get; set; }
+    public decimal TotalAmountAfn { get; set; }
+    public decimal PaidAmountUsd { get; set; }
+    public decimal PaidAmountAfn { get; set; }
+    public decimal RemainingAmountUsd { get; set; }
+    public decimal RemainingAmountAfn { get; set; }
 
     public string Status { get; set; } = string.Empty;          // Draft, Confirmed, Cancelled
     public string PaymentStatus { get; set; } = string.Empty;   // Unpaid, PartiallyPaid, Paid

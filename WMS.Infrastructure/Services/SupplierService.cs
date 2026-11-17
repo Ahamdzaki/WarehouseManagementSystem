@@ -67,6 +67,7 @@ public class SupplierService : ISupplierService
         supplier.SupplierName = request.SupplierName.Trim();
         supplier.Address = request.Address;
         supplier.PhoneNumber = request.PhoneNumber;
+        supplier.IsActive = request.IsActive;
         supplier.UpdatedAt = DateTime.UtcNow;
 
         await _supplierRepository.SaveChangesAsync();
@@ -84,22 +85,6 @@ public class SupplierService : ISupplierService
 
         await _supplierRepository.DeleteAsync(supplier);
 
-        supplier.UpdatedAt = DateTime.UtcNow;
-
-        await _supplierRepository.SaveChangesAsync();
-
-        return true;
-    }
-
-    // Activate supplier.
-    public async Task<bool> ActivateAsync(Guid id)
-    {
-        var supplier = await _supplierRepository.GetByIdAsync(id);
-
-        if (supplier == null)
-            return false;
-
-        supplier.IsActive = true;
         supplier.UpdatedAt = DateTime.UtcNow;
 
         await _supplierRepository.SaveChangesAsync();

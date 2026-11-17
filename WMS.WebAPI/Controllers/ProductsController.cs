@@ -90,15 +90,4 @@ public class ProductsController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/Products/{id}/activate
-    [HttpPost("{id:guid}/activate")]
-    public async Task<IActionResult> ActivateProduct(Guid id)
-    {
-        var activated = await _productService.ActivateAsync(id);
-
-        if (!activated)
-            return NotFound();
-
-        return NoContent();
-    }
 }
