@@ -1,0 +1,180 @@
+﻿
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using WMS.Core.Entities;
+using WMS.Core.Identity;
+
+namespace WMS.Infrastructure.DatabaseContext;
+
+public class ApplicationDbContext
+    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>
+{
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+    }
+
+    // WMS database tables.
+    public DbSet<Product> Products { get; set; }
+    public DbSet<Category> Categories { get; set; }
+    public DbSet<Unit> Units { get; set; }
+    public DbSet<Currency> Currencies { get; set; }
+    public DbSet<ExchangeRate> ExchangeRates { get; set; }
+    public DbSet<Customer> Customers { get; set; }
+    public DbSet<Supplier> Suppliers { get; set; }
+
+    // Sales invoice tables.
+    public DbSet<SalesInvoice> SalesInvoices { get; set; }
+    public DbSet<SalesInvoiceItem> SalesInvoiceItems { get; set; }
+
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Configure Identity tables first.
+        base.OnModelCreating(modelBuilder);
+
+        // =====================================
+        // Product relationships
+        // =====================================
+
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Category)
+            .WithMany()
+            .HasForeignKey(p => p.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Unit)
+            .WithMany()
+            .HasForeignKey(p => p.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Currency)
+            .WithMany()
+            .HasForeignKey(p => p.CurrencyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // =====================================
+        // ExchangeRate relationship
+        // =====================================
+
+        modelBuilder.Entity<ExchangeRate>()
+            .HasOne<Currency>()
+            .WithMany()
+            .HasForeignKey(e => e.CurrencyId);
+
+        modelBuilder.Entity<ExchangeRate>()
+            .HasIndex(e => new { e.CurrencyId, e.EffectiveDate })
+            .IsUnique();
+
+        // =====================================
+        // SalesInvoice relationships
+        // =====================================
+
+        modelBuilder.Entity<SalesInvoice>()
+            .HasOne(s => s.Customer)
+            .WithMany(c => c.SalesInvoices)
+            .HasForeignKey(s => s.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .HasOne(s => s.Currency)
+            .WithMany()
+            .HasForeignKey(s => s.CurrencyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .HasIndex(s => s.InvoiceNumber)
+            .IsUnique();
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        // =====================================
+        // SalesInvoiceItem relationships
+        // =====================================
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .HasOne(i => i.SalesInvoice)
+            .WithMany(s => s.Items)
+            .HasForeignKey(i => i.SalesInvoiceId);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .HasOne(i => i.Product)
+            .WithMany(p => p.SalesInvoiceItems)
+            .HasForeignKey(i => i.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // =====================================
+        // Currency unique constraint
+        // =====================================
+
+        modelBuilder.Entity<Currency>()
+            .HasIndex(c => c.CurrencyCode)
+            .IsUnique();
+
+        // =====================================
+        // Decimal precision
+        // =====================================
+
+        modelBuilder.Entity<Product>()
+            .Property(p => p.PurchasePrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Product>()
+            .Property(p => p.SellingPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Product>()
+            .Property(p => p.QuantityInStock)
+            .HasPrecision(18, 3);
+
+        modelBuilder.Entity<ExchangeRate>()
+            .Property(e => e.Rate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.TotalAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.PaidAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.Quantity)
+            .HasPrecision(18, 3);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.UnitPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.TotalPrice)
+            .HasPrecision(18, 2);
+
+        // =====================================
+        // Database safety rules
+        // =====================================
+
+        modelBuilder.Entity<SalesInvoice>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_SalesInvoices_PaidAmount",
+                "[PaidAmount] >= 0 AND [PaidAmount] <= [TotalAmount]"));
+
+        modelBuilder.Entity<Product>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_Products_QuantityInStock",
+                "[QuantityInStock] >= 0"));
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_SalesInvoiceItems_Quantity",
+                "[Quantity] > 0"));
+    }
+}

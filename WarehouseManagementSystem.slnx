@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="WMS.Core/WMS.Core.csproj" />
+  <Project Path="WMS.Infrastructure/WMS.Infrastructure.csproj" />
+  <Project Path="WMS.WebAPI/WMS.WebAPI.csproj" />
+</Solution>

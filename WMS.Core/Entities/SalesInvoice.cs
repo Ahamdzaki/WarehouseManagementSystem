@@ -1,0 +1,41 @@
+﻿using System.ComponentModel.DataAnnotations;
+using WMS.Core.Enums;
+
+namespace WMS.Core.Entities;
+
+public class SalesInvoice
+{
+    public Guid SalesInvoiceId { get; set; }
+
+    // Readable number, e.g. INV-000001. Created by the service.
+    [Required]
+    public string InvoiceNumber { get; set; } = string.Empty;
+
+    public Guid CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+
+    // Currency of the whole invoice (item prices are in this currency).
+    public Guid CurrencyId { get; set; }
+    public Currency? Currency { get; set; }
+
+    public DateTime InvoiceDate { get; set; }
+
+    public decimal TotalAmount { get; set; }
+
+    public decimal PaidAmount { get; set; }
+
+    public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    // Stops two users from changing the same invoice at the same time.
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
+    public List<SalesInvoiceItem> Items { get; set; } = new();
+}
