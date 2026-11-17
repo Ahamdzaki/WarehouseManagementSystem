@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
 using System.Text;
 
 using WMS.Core.Identity;
@@ -40,7 +42,7 @@ builder.Services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
-// Configure JWT authentication.
+// Read JWT settings.
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT Key is missing.");
 
@@ -50,6 +52,7 @@ var jwtIssuer = builder.Configuration["Jwt:Issuer"]
 var jwtAudience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("JWT Audience is missing.");
 
+// Configure JWT authentication.
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme =
@@ -75,14 +78,42 @@ builder.Services.AddAuthentication(options =>
 
         ClockSkew = TimeSpan.Zero
     };
+
+    // Check whether the user's Security Stamp is still valid.
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            string? userId = context.Principal?
+                .FindFirstValue(ClaimTypes.NameIdentifier);
+
+            string? securityStamp = context.Principal?
+                .FindFirstValue("security_stamp");
+
+            var userManager = context.HttpContext.RequestServices
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = userId == null
+                ? null
+                : await userManager.FindByIdAsync(userId);
+
+            if (user == null ||
+                string.IsNullOrEmpty(securityStamp) ||
+                user.SecurityStamp != securityStamp)
+            {
+                context.Fail("This access token is no longer valid.");
+            }
+        }
+    };
 });
 
 // Require authentication for all endpoints by default.
 builder.Services.AddAuthorization(options =>
 {
-    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build();
+    options.FallbackPolicy =
+        new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build();
 });
 
 // Register OpenAPI documentation.

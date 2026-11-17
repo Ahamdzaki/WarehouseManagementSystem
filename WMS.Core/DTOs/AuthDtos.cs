@@ -34,18 +34,20 @@ public class LoginRequest
 public class AuthResponse
 {
     public string UserId { get; set; } = string.Empty;
-
     public string FullName { get; set; } = string.Empty;
-
     public string PhoneNumber { get; set; } = string.Empty;
 
     public string Token { get; set; } = string.Empty;
-
     public DateTime ExpiresAt { get; set; }
 
     public string RefreshToken { get; set; } = string.Empty;
-
     public DateTime RefreshTokenExpiresAt { get; set; }
+}
+
+public class RefreshTokenRequest
+{
+    [Required]
+    public string RefreshToken { get; set; } = string.Empty;
 }
 
 public class ChangePasswordRequest
@@ -62,8 +64,8 @@ public class ChangePasswordRequest
     public string ConfirmNewPassword { get; set; } = string.Empty;
 }
 
-public class RefreshTokenRequest
+public class DeleteAccountRequest
 {
     [Required]
-    public string RefreshToken { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
 }
