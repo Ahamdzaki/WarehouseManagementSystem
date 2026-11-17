@@ -30,6 +30,8 @@ public class ApplicationDbContext
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
 
+    public DbSet<StockMovement> StockMovements { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Configure Identity tables first.
@@ -157,6 +159,36 @@ public class ApplicationDbContext
         modelBuilder.Entity<SalesInvoiceItem>()
             .Property(i => i.TotalPrice)
             .HasPrecision(18, 2);
+
+        // =====================================
+        // Stock movements
+        // =====================================
+
+        modelBuilder.Entity<StockMovement>()
+            .HasOne(m => m.Product)
+            .WithMany()
+            .HasForeignKey(m => m.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StockMovement>()
+            .HasIndex(m => new { m.ProductId, m.CreatedAt });
+
+        modelBuilder.Entity<StockMovement>()
+            .Property(m => m.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<StockMovement>()
+            .Property(m => m.QuantityChange)
+            .HasPrecision(18, 3);
+
+        modelBuilder.Entity<StockMovement>()
+            .Property(m => m.QuantityBefore)
+            .HasPrecision(18, 3);
+
+        modelBuilder.Entity<StockMovement>()
+            .Property(m => m.QuantityAfter)
+            .HasPrecision(18, 3);
 
         // =====================================
         // Database safety rules

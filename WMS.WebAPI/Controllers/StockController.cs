@@ -1,0 +1,64 @@
+﻿
+using Microsoft.AspNetCore.Mvc;
+using WMS.Core.DTOs;
+using WMS.Core.Interfaces.Services;
+
+namespace WMS.WebAPI.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class StockController : ControllerBase
+{
+    private readonly IStockService _stockService;
+
+    public StockController(IStockService stockService)
+    {
+        _stockService = stockService;
+    }
+
+    // GET: api/Stock/movements
+    // GET: api/Stock/movements?productId=GUID
+    [HttpGet("movements")]
+    public async Task<ActionResult<List<StockMovementResponse>>> GetMovements(
+        [FromQuery] Guid? productId)
+    {
+        var movements =
+            await _stockService.GetMovementsAsync(productId);
+
+        return Ok(movements);
+    }
+
+    // GET: api/Stock/{productId}/balance
+    [HttpGet("{productId:guid}/balance")]
+    public async Task<ActionResult<StockBalanceResponse>> GetBalance(
+        Guid productId)
+    {
+        var balance =
+            await _stockService.GetBalanceAsync(productId);
+
+        if (balance == null)
+            return NotFound(new { message = "Product not found." });
+
+        return Ok(balance);
+    }
+
+    // POST: api/Stock/in
+    [HttpPost("in")]
+    public async Task<IActionResult> StockIn(
+        StockInRequest request)
+    {
+        await _stockService.StockInAsync(request);
+
+        return Ok(new { message = "Stock received successfully." });
+    }
+
+    // POST: api/Stock/adjust
+    [HttpPost("adjust")]
+    public async Task<IActionResult> Adjust(
+        StockAdjustmentRequest request)
+    {
+        await _stockService.AdjustAsync(request);
+
+        return Ok(new { message = "Stock adjusted successfully." });
+    }
+}

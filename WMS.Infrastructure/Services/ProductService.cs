@@ -1,6 +1,7 @@
 ﻿
 using WMS.Core.DTOs;
 using WMS.Core.Entities;
+using WMS.Core.Enums;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
@@ -9,10 +10,14 @@ namespace WMS.Infrastructure.Services;
 public class ProductService : IProductService
 {
     private readonly IProductRepository _productRepository;
+    private readonly IStockService _stockService;
 
-    public ProductService(IProductRepository productRepository)
+    public ProductService(
+        IProductRepository productRepository,
+        IStockService stockService)
     {
         _productRepository = productRepository;
+        _stockService = stockService;
     }
 
     // Get all active products.
@@ -35,8 +40,14 @@ public class ProductService : IProductService
     }
 
     // Create a new product.
-    public async Task<ProductResponse> CreateAsync(CreateProductRequest request)
+    public async Task<ProductResponse> CreateAsync(
+        CreateProductRequest request)
     {
+        // Validate opening stock.
+        if (request.OpeningStock < 0)
+            throw new ArgumentException(
+                "Opening stock cannot be negative.");
+
         // Check whether the selected category exists.
         if (!await _productRepository.CategoryExistsAsync(request.CategoryId))
             throw new ArgumentException("Category does not exist.");
@@ -54,13 +65,14 @@ public class ProductService : IProductService
             ProductId = Guid.NewGuid(),
             ProductName = request.ProductName.Trim(),
             Description = request.Description,
+
             CategoryId = request.CategoryId,
             UnitId = request.UnitId,
             CurrencyId = request.CurrencyId,
+
             PurchasePrice = request.PurchasePrice,
             SellingPrice = request.SellingPrice,
 
-            // Initial stock.
             QuantityInStock = request.OpeningStock,
 
             IsActive = true,
@@ -68,10 +80,25 @@ public class ProductService : IProductService
             UpdatedAt = null
         };
 
+        // Add product to the database context.
         await _productRepository.AddAsync(product);
+
+        // Record opening stock in stock movement history.
+        // This does not save separately.
+        if (request.OpeningStock > 0)
+        {
+            await _stockService.RecordMovementAsync(
+                product,
+                StockMovementType.OpeningStock,
+                request.OpeningStock,
+                null,
+                "Initial stock when product was created.");
+        }
+
+        // Save product and opening stock movement together.
         await _productRepository.SaveChangesAsync();
 
-        // Load the product again with its related information.
+        // Load product again with its related information.
         var createdProduct =
             await _productRepository.GetByIdAsync(product.ProductId);
 
@@ -80,7 +107,8 @@ public class ProductService : IProductService
 
     // Update an existing product.
     public async Task<ProductResponse?> UpdateAsync(
-        Guid id, UpdateProductRequest request)
+        Guid id,
+        UpdateProductRequest request)
     {
         var product = await _productRepository.GetByIdAsync(id);
 
@@ -98,11 +126,15 @@ public class ProductService : IProductService
 
         product.ProductName = request.ProductName.Trim();
         product.Description = request.Description;
+
         product.CategoryId = request.CategoryId;
         product.UnitId = request.UnitId;
         product.CurrencyId = request.CurrencyId;
+
         product.PurchasePrice = request.PurchasePrice;
         product.SellingPrice = request.SellingPrice;
+
+        // Stock is not changed through product update.
         product.UpdatedAt = DateTime.UtcNow;
 
         await _productRepository.SaveChangesAsync();
