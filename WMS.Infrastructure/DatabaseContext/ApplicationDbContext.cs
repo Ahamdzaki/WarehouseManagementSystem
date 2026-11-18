@@ -23,6 +23,7 @@ public class ApplicationDbContext
     public DbSet<ExchangeRate> ExchangeRates { get; set; }
     public DbSet<Customer> Customers { get; set; }
     public DbSet<Supplier> Suppliers { get; set; }
+    public DbSet<Employee> Employees { get; set; }
 
     // Sales invoice tables.
     public DbSet<SalesInvoice> SalesInvoices { get; set; }
@@ -194,6 +195,10 @@ public class ApplicationDbContext
 
         modelBuilder.Entity<SalesInvoiceItem>()
             .Property(i => i.TotalPriceAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Employee>()
+            .Property(e => e.MonthlySalary)
             .HasPrecision(18, 2);
 
         // =====================================
