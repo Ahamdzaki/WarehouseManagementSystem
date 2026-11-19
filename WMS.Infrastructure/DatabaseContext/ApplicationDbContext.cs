@@ -24,6 +24,8 @@ public class ApplicationDbContext
     public DbSet<Customer> Customers { get; set; }
     public DbSet<Supplier> Suppliers { get; set; }
     public DbSet<Employee> Employees { get; set; }
+    public DbSet<EmployeeSalary> EmployeeSalaries { get; set; }
+    public DbSet<SalaryPayment> SalaryPayments { get; set; }
 
     // Sales invoice tables.
     public DbSet<SalesInvoice> SalesInvoices { get; set; }
@@ -200,6 +202,63 @@ public class ApplicationDbContext
         modelBuilder.Entity<Employee>()
             .Property(e => e.MonthlySalary)
             .HasPrecision(18, 2);
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .Property(s => s.MonthlySalary)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .Property(s => s.PaidAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalaryPayment>()
+            .Property(p => p.Amount)
+            .HasPrecision(18, 2);
+
+        // =====================================
+        // Salary relationships
+        // =====================================
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .HasOne(s => s.Employee)
+            .WithMany()
+            .HasForeignKey(s => s.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .HasIndex(s => new
+            {
+                s.EmployeeId,
+                s.SalaryMonth,
+                s.SalaryYear
+            })
+            .IsUnique();
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .Property(s => s.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<SalaryPayment>()
+            .HasOne(p => p.EmployeeSalary)
+            .WithMany(s => s.Payments)
+            .HasForeignKey(p => p.EmployeeSalaryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_EmployeeSalaries_Month",
+                "[SalaryMonth] >= 1 AND [SalaryMonth] <= 12"));
+
+        modelBuilder.Entity<EmployeeSalary>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_EmployeeSalaries_PaidAmount",
+                "[PaidAmount] >= 0 AND [PaidAmount] <= [MonthlySalary]"));
+
+        modelBuilder.Entity<SalaryPayment>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_SalaryPayments_Amount",
+                "[Amount] > 0"));
 
         // =====================================
         // Stock movements

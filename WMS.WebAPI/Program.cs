@@ -179,6 +179,10 @@ builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<ISalesInvoiceRepository, SalesInvoiceRepository>();
 builder.Services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
 
+// Employee Salary
+builder.Services.AddScoped<IEmployeeSalaryRepository, EmployeeSalaryRepository>();
+builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
+
 // Build application.
 var app = builder.Build();
 

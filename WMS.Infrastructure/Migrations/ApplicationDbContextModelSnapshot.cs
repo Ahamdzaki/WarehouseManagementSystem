@@ -248,6 +248,59 @@ namespace WMS.Infrastructure.Migrations
                     b.ToTable("Employees");
                 });
 
+            modelBuilder.Entity("WMS.Core.Entities.EmployeeSalary", b =>
+                {
+                    b.Property<Guid>("EmployeeSalaryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("MonthlySalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SalaryMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SalaryYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("EmployeeSalaryId");
+
+                    b.HasIndex("EmployeeId", "SalaryMonth", "SalaryYear")
+                        .IsUnique();
+
+                    b.ToTable("EmployeeSalaries", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmployeeSalaries_Month", "[SalaryMonth] >= 1 AND [SalaryMonth] <= 12");
+
+                            t.HasCheckConstraint("CK_EmployeeSalaries_PaidAmount", "[PaidAmount] >= 0 AND [PaidAmount] <= [MonthlySalary]");
+                        });
+                });
+
             modelBuilder.Entity("WMS.Core.Entities.ExchangeRate", b =>
                 {
                     b.Property<Guid>("ExchangeRateId")
@@ -368,6 +421,43 @@ namespace WMS.Infrastructure.Migrations
                     b.HasKey("RefreshTokenId");
 
                     b.ToTable("RefreshTokens");
+                });
+
+            modelBuilder.Entity("WMS.Core.Entities.SalaryPayment", b =>
+                {
+                    b.Property<Guid>("SalaryPaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("EmployeeSalaryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("SalaryPaymentId");
+
+                    b.HasIndex("EmployeeSalaryId");
+
+                    b.ToTable("SalaryPayments", t =>
+                        {
+                            t.HasCheckConstraint("CK_SalaryPayments_Amount", "[Amount] > 0");
+                        });
                 });
 
             modelBuilder.Entity("WMS.Core.Entities.SalesInvoice", b =>
@@ -750,6 +840,17 @@ namespace WMS.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WMS.Core.Entities.EmployeeSalary", b =>
+                {
+                    b.HasOne("WMS.Core.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("WMS.Core.Entities.ExchangeRate", b =>
                 {
                     b.HasOne("WMS.Core.Entities.Currency", null)
@@ -784,6 +885,17 @@ namespace WMS.Infrastructure.Migrations
                     b.Navigation("Currency");
 
                     b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("WMS.Core.Entities.SalaryPayment", b =>
+                {
+                    b.HasOne("WMS.Core.Entities.EmployeeSalary", "EmployeeSalary")
+                        .WithMany("Payments")
+                        .HasForeignKey("EmployeeSalaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EmployeeSalary");
                 });
 
             modelBuilder.Entity("WMS.Core.Entities.SalesInvoice", b =>
@@ -838,6 +950,11 @@ namespace WMS.Infrastructure.Migrations
             modelBuilder.Entity("WMS.Core.Entities.Customer", b =>
                 {
                     b.Navigation("SalesInvoices");
+                });
+
+            modelBuilder.Entity("WMS.Core.Entities.EmployeeSalary", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("WMS.Core.Entities.Product", b =>
