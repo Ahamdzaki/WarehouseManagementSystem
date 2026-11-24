@@ -34,6 +34,8 @@ public class ApplicationDbContext
     public DbSet<RefreshToken> RefreshTokens { get; set; }
 
     public DbSet<StockMovement> StockMovements { get; set; }
+    public DbSet<PurchaseInvoice> PurchaseInvoices { get; set; }
+    public DbSet<PurchaseInvoiceItem> PurchaseInvoiceItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -203,6 +205,66 @@ public class ApplicationDbContext
             .Property(e => e.MonthlySalary)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.SubTotal)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.TotalAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.PaidAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.TotalAmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.TotalAmountAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.PaidAmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.PaidAmountAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.Quantity)
+            .HasPrecision(18, 3);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.UnitPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.TotalPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.UnitPriceUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.UnitPriceAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.TotalPriceUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.TotalPriceAfn)
+            .HasPrecision(18, 2);
+
         modelBuilder.Entity<EmployeeSalary>()
             .Property(s => s.MonthlySalary)
             .HasPrecision(18, 2);
@@ -261,6 +323,46 @@ public class ApplicationDbContext
                 "[Amount] > 0"));
 
         // =====================================
+        // Purchase invoice relationships
+        // =====================================
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .HasOne(i => i.Supplier)
+            .WithMany()
+            .HasForeignKey(i => i.SupplierId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .HasOne(i => i.Currency)
+            .WithMany()
+            .HasForeignKey(i => i.CurrencyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .HasIndex(i => i.InvoiceNumber)
+            .IsUnique();
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .HasOne(i => i.PurchaseInvoice)
+            .WithMany(p => p.Items)
+            .HasForeignKey(i => i.PurchaseInvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .HasOne(i => i.Product)
+            .WithMany()
+            .HasForeignKey(i => i.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .HasIndex(i => i.PurchaseInvoiceId);
+
+        // =====================================
         // Stock movements
         // =====================================
 
@@ -308,5 +410,15 @@ public class ApplicationDbContext
             .ToTable(t => t.HasCheckConstraint(
                 "CK_SalesInvoiceItems_Quantity",
                 "[Quantity] > 0"));
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_PurchaseInvoices_Amounts",
+                "[SubTotal] >= 0 AND [PaidAmount] >= 0 AND [PaidAmount] <= [TotalAmount]"));
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_PurchaseInvoiceItems_QuantityAndPrice",
+                "[Quantity] > 0 AND [UnitPrice] > 0"));
     }
 }

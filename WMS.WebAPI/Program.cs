@@ -183,6 +183,10 @@ builder.Services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
 builder.Services.AddScoped<IEmployeeSalaryRepository, EmployeeSalaryRepository>();
 builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
 
+// Purchase Invoice
+builder.Services.AddScoped<IPurchaseInvoiceRepository, PurchaseInvoiceRepository>();
+builder.Services.AddScoped<IPurchaseInvoiceService, PurchaseInvoiceService>();
+
 // Build application.
 var app = builder.Build();
 

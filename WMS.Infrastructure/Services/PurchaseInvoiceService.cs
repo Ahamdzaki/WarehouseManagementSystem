@@ -1,0 +1,500 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using WMS.Core.DTOs;
+using WMS.Core.Entities;
+using WMS.Core.Enums;
+using WMS.Core.Exceptions;
+using WMS.Core.Interfaces.Repositories;
+using WMS.Core.Interfaces.Services;
+
+namespace WMS.Infrastructure.Services;
+
+public class PurchaseInvoiceService : IPurchaseInvoiceService
+{
+    private readonly IPurchaseInvoiceRepository _invoiceRepository;
+    private readonly ISupplierRepository _supplierRepository;
+    private readonly ICurrencyRepository _currencyRepository;
+    private readonly IExchangeRateRepository _exchangeRateRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IStockService _stockService;
+
+    public PurchaseInvoiceService(
+        IPurchaseInvoiceRepository invoiceRepository,
+        ISupplierRepository supplierRepository,
+        ICurrencyRepository currencyRepository,
+        IExchangeRateRepository exchangeRateRepository,
+        IProductRepository productRepository,
+        IStockService stockService)
+    {
+        _invoiceRepository = invoiceRepository;
+        _supplierRepository = supplierRepository;
+        _currencyRepository = currencyRepository;
+        _exchangeRateRepository = exchangeRateRepository;
+        _productRepository = productRepository;
+        _stockService = stockService;
+    }
+
+    public async Task<List<PurchaseInvoiceResponse>> GetAllAsync(
+        Guid? supplierId,
+        PurchaseInvoiceStatus? status,
+        DateTime? fromDate,
+        DateTime? toDate)
+    {
+        if (fromDate.HasValue && toDate.HasValue &&
+            fromDate.Value.Date > toDate.Value.Date)
+        {
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
+        }
+
+        var invoices = await _invoiceRepository.GetAllAsync(
+            supplierId,
+            status,
+            fromDate,
+            toDate);
+
+        return invoices.Select(ToResponse).ToList();
+    }
+
+    public async Task<PurchaseInvoiceResponse?> GetByIdAsync(Guid id)
+    {
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+        return invoice == null ? null : ToResponse(invoice);
+    }
+
+    public async Task<List<PurchaseInvoiceItemResponse>?> GetItemsAsync(Guid id)
+    {
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+
+        return invoice?.Items
+            .Select(ToItemResponse)
+            .ToList();
+    }
+
+    public async Task<PurchaseInvoiceResponse> CreateAsync(
+        CreatePurchaseInvoiceRequest request)
+    {
+        ValidateItems(request.Items);
+
+        var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
+        var (supplier, currency, rate, rateDate) = await LoadHeaderAsync(
+            request.SupplierId,
+            request.CurrencyId,
+            invoiceDate);
+
+        var items = await BuildItemsAsync(
+            request.Items,
+            currency.CurrencyCode,
+            rate);
+        var subtotal = items.Sum(item => item.TotalPrice);
+        var (totalUsd, totalAfn) = ConvertAmount(
+            subtotal,
+            currency.CurrencyCode,
+            rate);
+
+        var invoice = new PurchaseInvoice
+        {
+            PurchaseInvoiceId = Guid.NewGuid(),
+            InvoiceNumber = await _invoiceRepository.GetNextInvoiceNumberAsync(),
+            SupplierId = supplier.SupplierId,
+            Supplier = supplier,
+            CurrencyId = currency.CurrencyId,
+            Currency = currency,
+            InvoiceDate = invoiceDate,
+            SubTotal = subtotal,
+            TotalAmount = subtotal,
+            PaidAmount = 0,
+            ExchangeRate = rate,
+            ExchangeRateDate = rateDate,
+            TotalAmountUsd = totalUsd,
+            TotalAmountAfn = totalAfn,
+            PaidAmountUsd = 0,
+            PaidAmountAfn = 0,
+            Status = PurchaseInvoiceStatus.Draft,
+            Notes = request.Notes?.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            Items = items
+        };
+
+        await _invoiceRepository.AddAsync(invoice);
+        await SaveAsync();
+
+        return ToResponse(invoice);
+    }
+
+    public async Task<PurchaseInvoiceResponse?> UpdateAsync(
+        Guid id,
+        UpdatePurchaseInvoiceRequest request)
+    {
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+
+        if (invoice == null)
+            return null;
+
+        if (invoice.Status != PurchaseInvoiceStatus.Draft)
+            throw new BusinessRuleException(
+                "Only a draft purchase invoice can be updated.");
+
+        ValidateItems(request.Items);
+
+        var invoiceDate = (request.InvoiceDate ?? invoice.InvoiceDate).Date;
+        var (supplier, currency, rate, rateDate) = await LoadHeaderAsync(
+            request.SupplierId,
+            request.CurrencyId,
+            invoiceDate);
+
+        var items = await BuildItemsAsync(
+            request.Items,
+            currency.CurrencyCode,
+            rate);
+        var subtotal = items.Sum(item => item.TotalPrice);
+        var (totalUsd, totalAfn) = ConvertAmount(
+            subtotal,
+            currency.CurrencyCode,
+            rate);
+
+        invoice.SupplierId = supplier.SupplierId;
+        invoice.Supplier = supplier;
+        invoice.CurrencyId = currency.CurrencyId;
+        invoice.Currency = currency;
+        invoice.InvoiceDate = invoiceDate;
+        invoice.SubTotal = subtotal;
+        invoice.TotalAmount = subtotal;
+        invoice.ExchangeRate = rate;
+        invoice.ExchangeRateDate = rateDate;
+        invoice.TotalAmountUsd = totalUsd;
+        invoice.TotalAmountAfn = totalAfn;
+        invoice.Notes = request.Notes?.Trim();
+        invoice.UpdatedAt = DateTime.UtcNow;
+
+        invoice.Items.Clear();
+        foreach (var item in items)
+            invoice.Items.Add(item);
+
+        await SaveAsync();
+        return ToResponse(invoice);
+    }
+
+    public async Task<PurchaseInvoiceResponse?> ConfirmAsync(Guid id)
+    {
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+
+        if (invoice == null)
+            return null;
+
+        if (invoice.Status != PurchaseInvoiceStatus.Draft)
+            throw new BusinessRuleException(
+                "Only a draft purchase invoice can be confirmed.");
+
+        if (invoice.Items.Count == 0)
+            throw new BusinessRuleException(
+                "The purchase invoice has no items.");
+
+        if (invoice.Supplier == null || !invoice.Supplier.IsActive)
+            throw new BusinessRuleException(
+                "The supplier is missing or inactive.");
+
+        var groupedItems = invoice.Items
+            .GroupBy(item => item.ProductId)
+            .Select(group => new
+            {
+                Product = group.First().Product,
+                Quantity = group.Sum(item => item.Quantity)
+            })
+            .ToList();
+
+        foreach (var line in groupedItems)
+        {
+            if (line.Product == null)
+                throw new BusinessRuleException(
+                    "A product on the purchase invoice no longer exists.");
+
+            if (!line.Product.IsActive)
+                throw new BusinessRuleException(
+                    $"Product '{line.Product.ProductName}' is inactive.");
+        }
+
+        foreach (var line in groupedItems)
+        {
+            await _stockService.RecordMovementAsync(
+                line.Product!,
+                StockMovementType.Purchase,
+                line.Quantity,
+                invoice.InvoiceNumber,
+                "Stock increased after purchase invoice confirmation.");
+        }
+
+        invoice.Status = PurchaseInvoiceStatus.Confirmed;
+        invoice.UpdatedAt = DateTime.UtcNow;
+
+        await SaveAsync();
+        return ToResponse(invoice);
+    }
+
+    public async Task<PurchaseInvoiceResponse?> CancelAsync(Guid id)
+    {
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+
+        if (invoice == null)
+            return null;
+
+        if (invoice.Status == PurchaseInvoiceStatus.Cancelled)
+            throw new BusinessRuleException(
+                "The purchase invoice is already cancelled.");
+
+        if (invoice.Status == PurchaseInvoiceStatus.Confirmed)
+        {
+            var groupedItems = invoice.Items
+                .GroupBy(item => item.ProductId)
+                .Select(group => new
+                {
+                    Product = group.First().Product,
+                    Quantity = group.Sum(item => item.Quantity)
+                })
+                .ToList();
+
+            foreach (var line in groupedItems)
+            {
+                if (line.Product == null)
+                    throw new BusinessRuleException(
+                        "A product on the purchase invoice no longer exists.");
+
+                if (line.Product.QuantityInStock < line.Quantity)
+                {
+                    throw new BusinessRuleException(
+                        $"Cannot cancel the purchase invoice because stock for " +
+                        $"'{line.Product.ProductName}' is insufficient to reverse " +
+                        $"the purchased quantity. Available: " +
+                        $"{line.Product.QuantityInStock}, required: {line.Quantity}.");
+                }
+            }
+
+            foreach (var line in groupedItems)
+            {
+                await _stockService.RecordMovementAsync(
+                    line.Product!,
+                    StockMovementType.PurchaseCancelled,
+                    -line.Quantity,
+                    invoice.InvoiceNumber,
+                    "Stock reduced after purchase invoice cancellation.");
+            }
+        }
+        else if (invoice.Status != PurchaseInvoiceStatus.Draft)
+        {
+            throw new BusinessRuleException(
+                "This purchase invoice cannot be cancelled in its current status.");
+        }
+
+        invoice.Status = PurchaseInvoiceStatus.Cancelled;
+        invoice.UpdatedAt = DateTime.UtcNow;
+
+        await SaveAsync();
+        return ToResponse(invoice);
+    }
+
+    private async Task<(Supplier Supplier, Currency Currency, decimal Rate, DateTime RateDate)> LoadHeaderAsync(
+        Guid supplierId,
+        Guid currencyId,
+        DateTime invoiceDate)
+    {
+        var supplier = await _supplierRepository.GetByIdAsync(supplierId);
+
+        if (supplier == null || !supplier.IsActive)
+            throw new ArgumentException(
+                "Supplier does not exist or is inactive.");
+
+        var currency = await _currencyRepository.GetByIdAsync(currencyId);
+
+        if (currency == null || !currency.IsActive)
+            throw new ArgumentException(
+                "Currency does not exist or is inactive.");
+
+        var code = currency.CurrencyCode.Trim().ToUpperInvariant();
+
+        if (code != "USD" && code != "AFN")
+            throw new ArgumentException(
+                "Purchase invoices support only USD or AFN currency.");
+
+        var exchangeRate = await _exchangeRateRepository
+            .GetUsdRateForDateAsync(invoiceDate);
+
+        if (exchangeRate == null)
+            throw new ArgumentException(
+                $"No USD exchange rate is available for {invoiceDate:yyyy-MM-dd}.");
+
+        return (supplier, currency, exchangeRate.Rate, exchangeRate.EffectiveDate);
+    }
+
+    private async Task<List<PurchaseInvoiceItem>> BuildItemsAsync(
+        List<PurchaseInvoiceItemRequest> requests,
+        string invoiceCurrencyCode,
+        decimal exchangeRate)
+    {
+        var items = new List<PurchaseInvoiceItem>();
+
+        foreach (var request in requests)
+        {
+            var product = await _productRepository.GetByIdAsync(request.ProductId);
+
+            if (product == null)
+                throw new ArgumentException(
+                    $"Product {request.ProductId} does not exist.");
+
+            if (!product.IsActive)
+                throw new ArgumentException(
+                    $"Product '{product.ProductName}' is inactive.");
+
+            var totalPrice = Math.Round(
+                request.Quantity * request.UnitPrice,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            var (unitUsd, unitAfn) = ConvertAmount(
+                request.UnitPrice,
+                invoiceCurrencyCode,
+                exchangeRate);
+            var (totalUsd, totalAfn) = ConvertAmount(
+                totalPrice,
+                invoiceCurrencyCode,
+                exchangeRate);
+
+            items.Add(new PurchaseInvoiceItem
+            {
+                PurchaseInvoiceItemId = Guid.NewGuid(),
+                ProductId = product.ProductId,
+                Product = product,
+                Quantity = request.Quantity,
+                UnitPrice = request.UnitPrice,
+                TotalPrice = totalPrice,
+                UnitPriceUsd = unitUsd,
+                UnitPriceAfn = unitAfn,
+                TotalPriceUsd = totalUsd,
+                TotalPriceAfn = totalAfn
+            });
+        }
+
+        return items;
+    }
+
+    private static void ValidateItems(List<PurchaseInvoiceItemRequest>? items)
+    {
+        if (items == null || items.Count == 0)
+            throw new ArgumentException(
+                "A purchase invoice must contain at least one item.");
+
+        foreach (var item in items)
+        {
+            if (item.Quantity <= 0)
+                throw new ArgumentException(
+                    "Product quantity must be greater than zero.");
+
+            if (item.UnitPrice <= 0)
+                throw new ArgumentException(
+                    "Product unit price must be greater than zero.");
+        }
+    }
+
+    private static (decimal Usd, decimal Afn) ConvertAmount(
+        decimal amount,
+        string currencyCode,
+        decimal rate)
+    {
+        if (rate <= 0)
+            throw new ArgumentException(
+                "The exchange rate must be greater than zero.");
+
+        var code = currencyCode.Trim().ToUpperInvariant();
+
+        if (code == "USD")
+        {
+            return (
+                Math.Round(amount, 2, MidpointRounding.AwayFromZero),
+                Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero));
+        }
+
+        if (code == "AFN")
+        {
+            return (
+                Math.Round(amount / rate, 2, MidpointRounding.AwayFromZero),
+                Math.Round(amount, 2, MidpointRounding.AwayFromZero));
+        }
+
+        throw new ArgumentException(
+            "Only USD and AFN amounts can be converted.");
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await _invoiceRepository.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException(
+                "The invoice or product stock changed concurrently. " +
+                "Reload and try again.");
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            throw new BusinessRuleException(
+                "A purchase invoice number conflict occurred. " +
+                "Please retry the request.");
+        }
+    }
+
+    private static PurchaseInvoiceResponse ToResponse(PurchaseInvoice invoice)
+    {
+        var (remainingUsd, remainingAfn) = ConvertAmount(
+            invoice.RemainingAmount,
+            invoice.Currency?.CurrencyCode ?? string.Empty,
+            invoice.ExchangeRate);
+
+        return new PurchaseInvoiceResponse
+        {
+            PurchaseInvoiceId = invoice.PurchaseInvoiceId,
+            InvoiceNumber = invoice.InvoiceNumber,
+            SupplierId = invoice.SupplierId,
+            SupplierName = invoice.Supplier?.SupplierName,
+            CurrencyId = invoice.CurrencyId,
+            CurrencyCode = invoice.Currency?.CurrencyCode,
+            InvoiceDate = invoice.InvoiceDate,
+            SubTotal = invoice.SubTotal,
+            TotalAmount = invoice.TotalAmount,
+            PaidAmount = invoice.PaidAmount,
+            RemainingAmount = invoice.RemainingAmount,
+            ExchangeRate = invoice.ExchangeRate,
+            ExchangeRateDate = invoice.ExchangeRateDate,
+            TotalAmountUsd = invoice.TotalAmountUsd,
+            TotalAmountAfn = invoice.TotalAmountAfn,
+            PaidAmountUsd = invoice.PaidAmountUsd,
+            PaidAmountAfn = invoice.PaidAmountAfn,
+            RemainingAmountUsd = remainingUsd,
+            RemainingAmountAfn = remainingAfn,
+            Status = invoice.Status.ToString(),
+            Notes = invoice.Notes,
+            CreatedAt = invoice.CreatedAt,
+            UpdatedAt = invoice.UpdatedAt,
+            Items = invoice.Items.Select(ToItemResponse).ToList()
+        };
+    }
+
+    private static PurchaseInvoiceItemResponse ToItemResponse(
+        PurchaseInvoiceItem item)
+    {
+        return new PurchaseInvoiceItemResponse
+        {
+            PurchaseInvoiceItemId = item.PurchaseInvoiceItemId,
+            ProductId = item.ProductId,
+            ProductName = item.Product?.ProductName,
+            Quantity = item.Quantity,
+            UnitPrice = item.UnitPrice,
+            TotalPrice = item.TotalPrice,
+            UnitPriceUsd = item.UnitPriceUsd,
+            UnitPriceAfn = item.UnitPriceAfn,
+            TotalPriceUsd = item.TotalPriceUsd,
+            TotalPriceAfn = item.TotalPriceAfn
+        };
+    }
+}

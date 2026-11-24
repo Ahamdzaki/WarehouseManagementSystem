@@ -8,5 +8,7 @@ public enum StockMovementType
     Sale = 2,
     SaleCancelled = 3,
     Adjustment = 4,
-    StockOut = 5
+    StockOut = 5,
+    Purchase = 6,
+    PurchaseCancelled = 7
 }
