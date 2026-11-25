@@ -38,6 +38,8 @@ public class SalesInvoice
 
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
 
+    public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Unpaid;
+
     [MaxLength(500)]
     public string? Notes { get; set; }
 
@@ -50,4 +52,5 @@ public class SalesInvoice
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public List<SalesInvoiceItem> Items { get; set; } = new();
+    public List<CustomerPayment> CustomerPayments { get; set; } = new();
 }

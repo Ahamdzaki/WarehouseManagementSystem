@@ -193,6 +193,12 @@ builder.Services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
 builder.Services.AddScoped<ISupplierDebtRepository, SupplierDebtRepository>();
 builder.Services.AddScoped<ISupplierDebtService, SupplierDebtService>();
 
+// Customer Payments and Debts
+builder.Services.AddScoped<ICustomerPaymentRepository, CustomerPaymentRepository>();
+builder.Services.AddScoped<ICustomerPaymentService, CustomerPaymentService>();
+builder.Services.AddScoped<ICustomerDebtRepository, CustomerDebtRepository>();
+builder.Services.AddScoped<ICustomerDebtService, CustomerDebtService>();
+
 // Build application.
 var app = builder.Build();
 

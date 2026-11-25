@@ -203,6 +203,72 @@ namespace WMS.Infrastructure.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("WMS.Core.Entities.CustomerPayment", b =>
+                {
+                    b.Property<Guid>("CustomerPaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("AmountAfn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("AmountInInvoiceCurrency")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CurrencyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<DateTime>("ExchangeRateDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("SalesInvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CustomerPaymentId");
+
+                    b.HasIndex("CurrencyId", "PaymentDate");
+
+                    b.HasIndex("SalesInvoiceId", "PaymentDate");
+
+                    b.ToTable("CustomerPayments", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerPayments_Amount", "[Amount] > 0 AND [AmountInInvoiceCurrency] > 0 AND [AmountUsd] >= 0 AND [AmountAfn] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("WMS.Core.Entities.Employee", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -653,6 +719,11 @@ namespace WMS.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1059,6 +1130,25 @@ namespace WMS.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WMS.Core.Entities.CustomerPayment", b =>
+                {
+                    b.HasOne("WMS.Core.Entities.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("WMS.Core.Entities.SalesInvoice", "SalesInvoice")
+                        .WithMany("CustomerPayments")
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Currency");
+
+                    b.Navigation("SalesInvoice");
+                });
+
             modelBuilder.Entity("WMS.Core.Entities.EmployeeSalary", b =>
                 {
                     b.HasOne("WMS.Core.Entities.Employee", "Employee")
@@ -1255,6 +1345,8 @@ namespace WMS.Infrastructure.Migrations
 
             modelBuilder.Entity("WMS.Core.Entities.SalesInvoice", b =>
                 {
+                    b.Navigation("CustomerPayments");
+
                     b.Navigation("Items");
                 });
 #pragma warning restore 612, 618

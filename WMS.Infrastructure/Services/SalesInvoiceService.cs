@@ -18,6 +18,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     private readonly IProductRepository _productRepository;
     private readonly IExchangeRateRepository _exchangeRateRepository;
     private readonly IStockService _stockService;
+    private readonly ICustomerPaymentService _customerPaymentService;
 
     public SalesInvoiceService(
         ISalesInvoiceRepository invoiceRepository,
@@ -25,7 +26,8 @@ public class SalesInvoiceService : ISalesInvoiceService
         ICurrencyRepository currencyRepository,
         IProductRepository productRepository,
         IExchangeRateRepository exchangeRateRepository,
-        IStockService stockService)
+        IStockService stockService,
+        ICustomerPaymentService customerPaymentService)
     {
         _invoiceRepository = invoiceRepository;
         _customerRepository = customerRepository;
@@ -33,6 +35,7 @@ public class SalesInvoiceService : ISalesInvoiceService
         _productRepository = productRepository;
         _exchangeRateRepository = exchangeRateRepository;
         _stockService = stockService;
+        _customerPaymentService = customerPaymentService;
     }
 
     // Get all invoices.
@@ -294,45 +297,17 @@ public class SalesInvoiceService : ISalesInvoiceService
         return ToResponse(invoice);
     }
 
-    // Add payment to a confirmed invoice.
+    // Keep the existing route compatible while recording a payment history row.
     public async Task<SalesInvoiceResponse?> AddPaymentAsync(
         Guid id,
         AddPaymentRequest request)
     {
-        var invoice = await _invoiceRepository.GetByIdAsync(id);
-
-        if (invoice == null)
+        var payment = await _customerPaymentService.AddLegacyPaymentAsync(id, request);
+        if (payment == null)
             return null;
 
-        if (invoice.Status != InvoiceStatus.Confirmed)
-            throw new BusinessRuleException(
-                "Payments can only be added to a confirmed invoice.");
-
-        var amount = Math.Round(
-            request.Amount,
-            2,
-            MidpointRounding.AwayFromZero);
-
-        var remaining = invoice.TotalAmount - invoice.PaidAmount;
-
-        if (amount > remaining)
-            throw new ArgumentException(
-                $"The payment is larger than the remaining amount ({remaining}).");
-
-        invoice.PaidAmount += amount;
-
-        var (paidUsd, paidAfn) = ConvertAmounts(
-            invoice.PaidAmount,
-            invoice.Currency?.CurrencyCode ?? string.Empty,
-            invoice.ExchangeRate);
-        invoice.PaidAmountUsd = paidUsd;
-        invoice.PaidAmountAfn = paidAfn;
-
-        invoice.UpdatedAt = DateTime.UtcNow;
-
-        await SaveAsync();
-
-        return ToResponse(invoice);
+        var invoice = await _invoiceRepository.GetByIdAsync(id);
+        return invoice == null ? null : ToResponse(invoice);
     }
 
     // ---------------------------------------------------------------
@@ -476,11 +451,6 @@ public class SalesInvoiceService : ISalesInvoiceService
     // Convert invoice entity into response DTO.
     private static SalesInvoiceResponse ToResponse(SalesInvoice s)
     {
-        var paymentStatus =
-            s.PaidAmount <= 0 ? PaymentStatus.Unpaid :
-            s.PaidAmount < s.TotalAmount ? PaymentStatus.PartiallyPaid :
-            PaymentStatus.Paid;
-
         var remainingAmount = s.TotalAmount - s.PaidAmount;
 
         var totalUsd = s.TotalAmountUsd;
@@ -540,7 +510,7 @@ public class SalesInvoiceService : ISalesInvoiceService
             RemainingAmountAfn = remainingAfn,
 
             Status = s.Status.ToString(),
-            PaymentStatus = paymentStatus.ToString(),
+            PaymentStatus = s.PaymentStatus.ToString(),
 
             Notes = s.Notes,
             CreatedAt = s.CreatedAt,

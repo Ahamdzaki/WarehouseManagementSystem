@@ -30,6 +30,7 @@ public class ApplicationDbContext
     // Sales invoice tables.
     public DbSet<SalesInvoice> SalesInvoices { get; set; }
     public DbSet<SalesInvoiceItem> SalesInvoiceItems { get; set; }
+    public DbSet<CustomerPayment> CustomerPayments { get; set; }
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
 
@@ -100,6 +101,11 @@ public class ApplicationDbContext
 
         modelBuilder.Entity<SalesInvoice>()
             .Property(s => s.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<SalesInvoice>()
+            .Property(s => s.PaymentStatus)
             .HasConversion<string>()
             .HasMaxLength(20);
 
@@ -258,6 +264,26 @@ public class ApplicationDbContext
             .Property(p => p.AmountInInvoiceCurrency)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<CustomerPayment>()
+            .Property(payment => payment.Amount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .Property(payment => payment.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .Property(payment => payment.AmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .Property(payment => payment.AmountAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .Property(payment => payment.AmountInInvoiceCurrency)
+            .HasPrecision(18, 2);
+
         modelBuilder.Entity<PurchaseInvoiceItem>()
             .Property(i => i.Quantity)
             .HasPrecision(18, 3);
@@ -372,6 +398,38 @@ public class ApplicationDbContext
             .Property(i => i.PaymentStatus)
             .HasConversion<string>()
             .HasMaxLength(20);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .HasOne(payment => payment.SalesInvoice)
+            .WithMany(invoice => invoice.CustomerPayments)
+            .HasForeignKey(payment => payment.SalesInvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .HasOne(payment => payment.Currency)
+            .WithMany()
+            .HasForeignKey(payment => payment.CurrencyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CustomerPayment>()
+            .HasIndex(payment => new
+            {
+                payment.SalesInvoiceId,
+                payment.PaymentDate
+            });
+
+        modelBuilder.Entity<CustomerPayment>()
+            .HasIndex(payment => new
+            {
+                payment.CurrencyId,
+                payment.PaymentDate
+            });
+
+        modelBuilder.Entity<CustomerPayment>()
+            .ToTable(table => table.HasCheckConstraint(
+                "CK_CustomerPayments_Amount",
+                "[Amount] > 0 AND [AmountInInvoiceCurrency] > 0 AND " +
+                "[AmountUsd] >= 0 AND [AmountAfn] >= 0"));
 
         modelBuilder.Entity<SupplierPayment>()
             .HasOne(payment => payment.PurchaseInvoice)
