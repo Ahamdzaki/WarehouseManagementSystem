@@ -63,7 +63,7 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         return await CreateCoreAsync(
             salesInvoiceId,
-            invoice.CurrencyId,
+            request.CurrencyId,
             request.Amount,
             DateTime.UtcNow.Date,
             "Cash",

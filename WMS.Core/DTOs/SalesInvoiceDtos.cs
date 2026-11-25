@@ -39,6 +39,9 @@ public class AddPaymentRequest
 {
     [Range(0.01, 1000000000)]
     public decimal Amount { get; set; }
+
+    [Required]
+    public Guid CurrencyId { get; set; }
 }
 
 public class SalesInvoiceItemResponse
