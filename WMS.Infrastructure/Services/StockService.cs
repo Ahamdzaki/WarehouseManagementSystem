@@ -185,4 +185,27 @@ public class StockService : IStockService
             QuantityInStock = product.QuantityInStock
         };
     }
+
+    public async Task<byte[]> ExportInventoryAsync()
+    {
+        var products = await _productRepository.GetInventoryExportRowsAsync();
+        var headers = new[]
+        {
+            "ProductName", "CategoryName", "UnitName", "QuantityInStock",
+            "PurchasePrice", "SellingPrice", "CurrencyCode", "IsActive"
+        };
+        var rows = products.Select(product => (IReadOnlyList<object?>)[
+            product.ProductName,
+            product.CategoryName,
+            product.UnitName,
+            product.QuantityInStock,
+            product.PurchasePrice,
+            product.SellingPrice,
+            product.CurrencyCode,
+            product.IsActive ? "Active" : "Inactive"
+        ]);
+
+        return ExcelExportBuilder.Create(
+            "Inventory", headers, rows, moneyColumns: [5, 6]);
+    }
 }

@@ -57,6 +57,8 @@ public class EmployeeResponse
     public decimal MonthlySalary { get; set; }
 
     public bool IsActive { get; set; }
+    public Guid? CreatedByUserId { get; set; }
+    public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }

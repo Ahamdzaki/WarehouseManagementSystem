@@ -1,4 +1,5 @@
 ﻿
+using WMS.Core.DTOs;
 using WMS.Core.Entities;
 
 namespace WMS.Core.Interfaces.Repositories;
@@ -6,6 +7,8 @@ namespace WMS.Core.Interfaces.Repositories;
 public interface IProductRepository
 {
     Task<List<Product>> GetAllAsync();
+
+    Task<List<InventoryExportRow>> GetInventoryExportRowsAsync();
 
     Task<Product?> GetByIdAsync(Guid id);
 

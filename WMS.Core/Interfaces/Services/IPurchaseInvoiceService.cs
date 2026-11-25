@@ -12,6 +12,7 @@ public interface IPurchaseInvoiceService
         DateTime? toDate);
 
     Task<PurchaseInvoiceResponse?> GetByIdAsync(Guid id);
+    Task<(string InvoiceNumber, byte[] Content)?> DownloadPdfAsync(Guid id);
 
     Task<List<PurchaseInvoiceItemResponse>?> GetItemsAsync(Guid id);
 

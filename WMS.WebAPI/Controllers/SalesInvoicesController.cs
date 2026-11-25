@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Services;
@@ -9,6 +10,8 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class SalesInvoicesController : ControllerBase
 {
+    private const string PdfContentType = "application/pdf";
+
     private readonly ISalesInvoiceService _invoiceService;
 
     public SalesInvoicesController(ISalesInvoiceService invoiceService)
@@ -33,6 +36,23 @@ public class SalesInvoicesController : ControllerBase
             return NotFound();
 
         return Ok(invoice);
+    }
+
+    [HttpGet("{id:guid}/pdf")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> DownloadPdf(Guid id)
+    {
+        var download = await _invoiceService.DownloadPdfAsync(id);
+        if (download == null)
+            return NotFound();
+
+        var safeNumber = new string(download.Value.InvoiceNumber
+            .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_')
+            .ToArray());
+        return File(
+            download.Value.Content,
+            PdfContentType,
+            $"sales-invoice-{safeNumber}.pdf");
     }
 
     // POST: api/SalesInvoices

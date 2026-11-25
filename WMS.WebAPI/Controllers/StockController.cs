@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Exceptions;
@@ -10,6 +11,9 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class StockController : ControllerBase
 {
+    private const string ExcelContentType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly IStockService _stockService;
 
     public StockController(IStockService stockService)
@@ -82,5 +86,16 @@ public class StockController : ControllerBase
         await _stockService.AdjustAsync(request);
 
         return Ok(new { message = "Stock adjusted successfully." });
+    }
+
+    [HttpGet("export/inventory")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ExportInventory()
+    {
+        var file = await _stockService.ExportInventoryAsync();
+        return File(
+            file,
+            ExcelContentType,
+            $"inventory-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx");
     }
 }

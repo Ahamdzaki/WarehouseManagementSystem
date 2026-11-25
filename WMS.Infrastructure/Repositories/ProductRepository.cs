@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using WMS.Core.DTOs;
 using WMS.Core.Entities;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Infrastructure.DatabaseContext;
@@ -24,6 +25,31 @@ public class ProductRepository : IProductRepository
             .Include(p => p.Currency)
             .Where(p => p.IsActive)
             .AsNoTracking()
+            .ToListAsync();
+    }
+
+    public Task<List<InventoryExportRow>> GetInventoryExportRowsAsync()
+    {
+        return _context.Products
+            .AsNoTracking()
+            .Where(product => product.IsActive)
+            .OrderBy(product => product.ProductName)
+            .ThenBy(product => product.ProductId)
+            .Select(product => new InventoryExportRow
+            {
+                ProductName = product.ProductName,
+                CategoryName = product.Category == null
+                    ? null
+                    : product.Category.CategoryName,
+                UnitName = product.Unit == null ? null : product.Unit.UnitName,
+                QuantityInStock = product.QuantityInStock,
+                PurchasePrice = product.PurchasePrice,
+                SellingPrice = product.SellingPrice,
+                CurrencyCode = product.Currency == null
+                    ? null
+                    : product.Currency.CurrencyCode,
+                IsActive = product.IsActive
+            })
             .ToListAsync();
     }
 

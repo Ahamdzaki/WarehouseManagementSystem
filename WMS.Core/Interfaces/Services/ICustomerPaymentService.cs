@@ -13,6 +13,12 @@ public interface ICustomerPaymentService
         DateTime? fromDate,
         DateTime? toDate);
 
+    Task<byte[]> ExportAsync(
+        Guid? customerId,
+        Guid? salesInvoiceId,
+        DateTime? fromDate,
+        DateTime? toDate);
+
     Task<CustomerPaymentResponse?> GetByIdAsync(Guid id);
     Task<List<CustomerPaymentResponse>?> GetByCustomerAsync(Guid customerId);
     Task<List<CustomerPaymentResponse>?> GetByInvoiceAsync(Guid salesInvoiceId);

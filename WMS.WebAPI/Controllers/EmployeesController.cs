@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Interfaces.Services;
@@ -6,8 +8,12 @@ namespace WMS.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class EmployeesController : ControllerBase
 {
+    private const string ExcelContentType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly IEmployeeService _employeeService;
 
     public EmployeesController(IEmployeeService employeeService)
@@ -16,30 +22,37 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<EmployeeResponse>>> GetEmployees()
+    public async Task<ActionResult<PagedResponse<EmployeeResponse>>> GetEmployees(
+        [FromQuery] EmployeeQueryParameters query)
     {
-        return Ok(await _employeeService.GetAllAsync());
+        try
+        {
+            return Ok(await _employeeService.GetAllAsync(query));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<EmployeeResponse>> GetEmployee(Guid id)
     {
         var employee = await _employeeService.GetByIdAsync(id);
-
-        if (employee == null)
-            return NotFound();
-
-        return Ok(employee);
+        return employee == null ? NotFound() : Ok(employee);
     }
 
     [HttpPost]
     public async Task<ActionResult<EmployeeResponse>> CreateEmployee(
         CreateEmployeeRequest request)
     {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdValue, out var createdByUserId))
+            return Unauthorized(new { message = "Authenticated user ID is missing." });
+
         try
         {
-            var created = await _employeeService.CreateAsync(request);
-
+            var created = await _employeeService.CreateAsync(request, createdByUserId);
             return CreatedAtAction(
                 nameof(GetEmployee),
                 new { id = created.EmployeeId },
@@ -59,11 +72,7 @@ public class EmployeesController : ControllerBase
         try
         {
             var updated = await _employeeService.UpdateAsync(id, request);
-
-            if (updated == null)
-                return NotFound();
-
-            return Ok(updated);
+            return updated == null ? NotFound() : Ok(updated);
         }
         catch (ArgumentException ex)
         {
@@ -75,10 +84,59 @@ public class EmployeesController : ControllerBase
     public async Task<IActionResult> DeleteEmployee(Guid id)
     {
         var deleted = await _employeeService.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
+    }
 
-        if (!deleted)
-            return NotFound();
+    [HttpPost("export/selected")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ExportSelected(
+        ExportSelectedEmployeesRequest request)
+    {
+        try
+        {
+            var file = await _employeeService.ExportSelectedAsync(request.EmployeeIds);
+            return File(file, ExcelContentType, CreateFileName("selected"));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
-        return NoContent();
+    [HttpGet("export/current-page")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ExportCurrentPage(
+        [FromQuery] EmployeeQueryParameters query)
+    {
+        try
+        {
+            var file = await _employeeService.ExportCurrentPageAsync(query);
+            return File(file, ExcelContentType, CreateFileName("page"));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("export/all")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ExportAll(
+        [FromQuery] EmployeeQueryParameters query)
+    {
+        try
+        {
+            var file = await _employeeService.ExportAllAsync(query);
+            return File(file, ExcelContentType, CreateFileName("all"));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    private static string CreateFileName(string exportType)
+    {
+        return $"employees-{exportType}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
     }
 }

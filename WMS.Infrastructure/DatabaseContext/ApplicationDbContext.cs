@@ -83,6 +83,18 @@ public class ApplicationDbContext
         // SalesInvoice relationships
         // =====================================
 
+        modelBuilder.Entity<Customer>()
+            .HasOne(customer => customer.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(customer => customer.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Customer>()
+            .HasIndex(customer => customer.CreatedByUserId);
+
+        modelBuilder.Entity<Customer>()
+            .HasIndex(customer => customer.CreatedAt);
+
         modelBuilder.Entity<SalesInvoice>()
             .HasOne(s => s.Customer)
             .WithMany(c => c.SalesInvoices)
@@ -323,6 +335,22 @@ public class ApplicationDbContext
         modelBuilder.Entity<SalaryPayment>()
             .Property(p => p.Amount)
             .HasPrecision(18, 2);
+
+        // =====================================
+        // Employee creator relationship
+        // =====================================
+
+        modelBuilder.Entity<Employee>()
+            .HasOne(employee => employee.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(employee => employee.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Employee>()
+            .HasIndex(employee => employee.CreatedByUserId);
+
+        modelBuilder.Entity<Employee>()
+            .HasIndex(employee => employee.CreatedAt);
 
         // =====================================
         // Salary relationships

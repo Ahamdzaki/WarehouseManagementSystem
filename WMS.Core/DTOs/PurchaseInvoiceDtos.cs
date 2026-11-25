@@ -56,6 +56,8 @@ public class PurchaseInvoiceResponse
 
     public Guid SupplierId { get; set; }
     public string? SupplierName { get; set; }
+    public string? SupplierPhoneNumber { get; set; }
+    public string? SupplierAddress { get; set; }
 
     public Guid CurrencyId { get; set; }
     public string? CurrencyCode { get; set; }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Enums;
@@ -10,6 +11,8 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class PurchaseInvoicesController : ControllerBase
 {
+    private const string PdfContentType = "application/pdf";
+
     private readonly IPurchaseInvoiceService _invoiceService;
 
     public PurchaseInvoicesController(IPurchaseInvoiceService invoiceService)
@@ -44,6 +47,23 @@ public class PurchaseInvoicesController : ControllerBase
     {
         var invoice = await _invoiceService.GetByIdAsync(id);
         return invoice == null ? NotFound() : Ok(invoice);
+    }
+
+    [HttpGet("{id:guid}/pdf")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> DownloadPdf(Guid id)
+    {
+        var download = await _invoiceService.DownloadPdfAsync(id);
+        if (download == null)
+            return NotFound();
+
+        var safeNumber = new string(download.Value.InvoiceNumber
+            .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_')
+            .ToArray());
+        return File(
+            download.Value.Content,
+            PdfContentType,
+            $"purchase-invoice-{safeNumber}.pdf");
     }
 
     [HttpGet("{id:guid}/items")]

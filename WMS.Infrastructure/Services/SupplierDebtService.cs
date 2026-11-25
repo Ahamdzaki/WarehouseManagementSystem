@@ -19,6 +19,35 @@ public class SupplierDebtService : ISupplierDebtService
         return _debtRepository.GetAllSummariesAsync();
     }
 
+    public async Task<byte[]> ExportAsync()
+    {
+        var summaries = await GetAllAsync();
+        var headers = new[]
+        {
+            "SupplierName", "ConfirmedInvoiceCount", "TotalInvoiceAmountUsd",
+            "TotalInvoiceAmountAfn", "TotalPaidAmountUsd", "TotalPaidAmountAfn",
+            "TotalRemainingDebtUsd", "TotalRemainingDebtAfn", "UnpaidInvoiceCount",
+            "PartiallyPaidInvoiceCount", "FullyPaidInvoiceCount"
+        };
+        var rows = summaries.Select(summary => (IReadOnlyList<object?>)[
+            summary.SupplierName,
+            summary.ConfirmedInvoiceCount,
+            summary.TotalInvoiceAmountUsd,
+            summary.TotalInvoiceAmountAfn,
+            summary.TotalPaidAmountUsd,
+            summary.TotalPaidAmountAfn,
+            summary.TotalRemainingDebtUsd,
+            summary.TotalRemainingDebtAfn,
+            summary.UnpaidInvoiceCount,
+            summary.PartiallyPaidInvoiceCount,
+            summary.FullyPaidInvoiceCount
+        ]);
+
+        return ExcelExportBuilder.Create(
+            "Supplier Debts", headers, rows,
+            moneyColumns: [3, 4, 5, 6, 7, 8]);
+    }
+
     public async Task<SupplierDebtSummaryResponse?> GetBySupplierAsync(Guid supplierId)
     {
         return await _debtRepository.GetSummaryAsync(supplierId);

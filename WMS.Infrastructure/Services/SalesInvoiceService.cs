@@ -54,6 +54,44 @@ public class SalesInvoiceService : ISalesInvoiceService
         return invoice == null ? null : ToResponse(invoice);
     }
 
+    public async Task<(string InvoiceNumber, byte[] Content)?> DownloadPdfAsync(Guid id)
+    {
+        var invoice = await GetByIdAsync(id);
+        if (invoice == null)
+            return null;
+
+        var pdf = InvoicePdfGenerator.Create(new InvoicePdfDocument(
+            "Sales Invoice",
+            invoice.InvoiceNumber,
+            invoice.InvoiceDate,
+            "Customer",
+            invoice.CustomerName ?? string.Empty,
+            invoice.CustomerPhoneNumber,
+            invoice.CustomerAddress,
+            invoice.CurrencyCode ?? string.Empty,
+            invoice.TotalAmount,
+            invoice.PaidAmount,
+            invoice.RemainingAmount,
+            invoice.Status,
+            invoice.PaymentStatus,
+            invoice.ExchangeRate,
+            invoice.ExchangeRateDate,
+            invoice.TotalAmountUsd,
+            invoice.TotalAmountAfn,
+            invoice.PaidAmountUsd,
+            invoice.PaidAmountAfn,
+            invoice.RemainingAmountUsd,
+            invoice.RemainingAmountAfn,
+            invoice.Notes,
+            invoice.Items.Select(item => new InvoicePdfLine(
+                item.ProductName ?? string.Empty,
+                item.Quantity,
+                item.UnitPrice,
+                item.TotalPrice)).ToList()));
+
+        return (invoice.InvoiceNumber, pdf);
+    }
+
     // Create a new invoice. It starts as Draft and does not affect stock.
     public async Task<SalesInvoiceResponse> CreateAsync(
         CreateSalesInvoiceRequest request)
@@ -489,6 +527,8 @@ public class SalesInvoiceService : ISalesInvoiceService
 
             CustomerId = s.CustomerId,
             CustomerName = s.Customer?.CustomerName,
+            CustomerPhoneNumber = s.Customer?.PhoneNumber,
+            CustomerAddress = s.Customer?.Address,
 
             CurrencyId = s.CurrencyId,
             CurrencyCode = s.Currency?.CurrencyCode,

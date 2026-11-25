@@ -53,6 +53,24 @@ public class SupplierPaymentResponse
     public DateTime CreatedAt { get; set; }
 }
 
+public class SupplierPaymentExportRow
+{
+    public string? ReferenceNumber { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public string? SupplierName { get; set; }
+    public string? CurrencyCode { get; set; }
+    public decimal Amount { get; set; }
+    public string? InvoiceCurrencyCode { get; set; }
+    public decimal AmountInInvoiceCurrency { get; set; }
+    public decimal AmountUsd { get; set; }
+    public decimal AmountAfn { get; set; }
+    public decimal ExchangeRate { get; set; }
+    public DateTime ExchangeRateDate { get; set; }
+    public DateTime PaymentDate { get; set; }
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string? Notes { get; set; }
+}
+
 public class SupplierDebtSummaryResponse
 {
     public Guid SupplierId { get; set; }

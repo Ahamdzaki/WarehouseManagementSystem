@@ -25,4 +25,6 @@ public interface IStockService
     Task<List<StockMovementResponse>> GetMovementsAsync(Guid? productId);
 
     Task<StockBalanceResponse?> GetBalanceAsync(Guid productId);
+
+    Task<byte[]> ExportInventoryAsync();
 }

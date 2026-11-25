@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Enums;
@@ -9,6 +10,9 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class SupplierDebtsController : ControllerBase
 {
+    private const string ExcelContentType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly ISupplierDebtService _debtService;
 
     public SupplierDebtsController(ISupplierDebtService debtService)
@@ -28,6 +32,17 @@ public class SupplierDebtsController : ControllerBase
     {
         var summary = await _debtService.GetBySupplierAsync(supplierId);
         return summary == null ? NotFound() : Ok(summary);
+    }
+
+    [HttpGet("export")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Export()
+    {
+        var file = await _debtService.ExportAsync();
+        return File(
+            file,
+            ExcelContentType,
+            $"supplier-debts-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx");
     }
 
     [HttpGet("{supplierId:guid}/invoices")]

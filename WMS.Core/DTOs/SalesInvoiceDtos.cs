@@ -69,6 +69,8 @@ public class SalesInvoiceResponse
 
     public Guid CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public string? CustomerPhoneNumber { get; set; }
+    public string? CustomerAddress { get; set; }
 
     public Guid CurrencyId { get; set; }
     public string? CurrencyCode { get; set; }

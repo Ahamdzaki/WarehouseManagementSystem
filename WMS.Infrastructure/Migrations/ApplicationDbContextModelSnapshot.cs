@@ -185,6 +185,9 @@ namespace WMS.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -199,6 +202,10 @@ namespace WMS.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("CustomerId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.ToTable("Customers");
                 });
@@ -282,6 +289,9 @@ namespace WMS.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -310,6 +320,10 @@ namespace WMS.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("EmployeeId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.ToTable("Employees");
                 });
@@ -1130,6 +1144,16 @@ namespace WMS.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WMS.Core.Entities.Customer", b =>
+                {
+                    b.HasOne("WMS.Core.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("WMS.Core.Entities.CustomerPayment", b =>
                 {
                     b.HasOne("WMS.Core.Entities.Currency", "Currency")
@@ -1147,6 +1171,16 @@ namespace WMS.Infrastructure.Migrations
                     b.Navigation("Currency");
 
                     b.Navigation("SalesInvoice");
+                });
+
+            modelBuilder.Entity("WMS.Core.Entities.Employee", b =>
+                {
+                    b.HasOne("WMS.Core.Identity.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
                 });
 
             modelBuilder.Entity("WMS.Core.Entities.EmployeeSalary", b =>

@@ -12,6 +12,12 @@ public interface ISupplierPaymentService
         DateTime? fromDate,
         DateTime? toDate);
 
+    Task<byte[]> ExportAsync(
+        Guid? supplierId,
+        Guid? purchaseInvoiceId,
+        DateTime? fromDate,
+        DateTime? toDate);
+
     Task<SupplierPaymentResponse?> GetByIdAsync(Guid id);
 
     Task<List<SupplierPaymentResponse>?> GetBySupplierAsync(Guid supplierId);

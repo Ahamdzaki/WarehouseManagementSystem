@@ -71,3 +71,15 @@ public class StockBalanceResponse
     public string ProductName { get; set; } = string.Empty;
     public decimal QuantityInStock { get; set; }
 }
+
+public class InventoryExportRow
+{
+    public string ProductName { get; set; } = string.Empty;
+    public string? CategoryName { get; set; }
+    public string? UnitName { get; set; }
+    public decimal QuantityInStock { get; set; }
+    public decimal PurchasePrice { get; set; }
+    public decimal SellingPrice { get; set; }
+    public string? CurrencyCode { get; set; }
+    public bool IsActive { get; set; }
+}

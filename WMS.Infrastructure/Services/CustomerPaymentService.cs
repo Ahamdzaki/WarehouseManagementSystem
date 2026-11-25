@@ -88,6 +88,44 @@ public class CustomerPaymentService : ICustomerPaymentService
         return payments.Select(ToResponse).ToList();
     }
 
+    public async Task<byte[]> ExportAsync(
+        Guid? customerId,
+        Guid? salesInvoiceId,
+        DateTime? fromDate,
+        DateTime? toDate)
+    {
+        ValidateDateRange(fromDate, toDate);
+        var payments = await _paymentRepository.GetForExportAsync(
+            customerId, salesInvoiceId, fromDate, toDate);
+        var headers = new[]
+        {
+            "PaymentReference", "InvoiceNumber", "CustomerName", "PaymentCurrency",
+            "PaymentAmount", "InvoiceCurrency", "AmountInInvoiceCurrency", "AmountUsd",
+            "AmountAfn", "ExchangeRate", "ExchangeRateDate", "PaymentDate",
+            "PaymentMethod", "Notes"
+        };
+        var rows = payments.Select(payment => (IReadOnlyList<object?>)[
+            payment.ReferenceNumber,
+            payment.InvoiceNumber,
+            payment.CustomerName,
+            payment.CurrencyCode,
+            payment.Amount,
+            payment.InvoiceCurrencyCode,
+            payment.AmountInInvoiceCurrency,
+            payment.AmountUsd,
+            payment.AmountAfn,
+            payment.ExchangeRate,
+            payment.ExchangeRateDate,
+            payment.PaymentDate,
+            payment.PaymentMethod,
+            payment.Notes
+        ]);
+
+        return ExcelExportBuilder.Create(
+            "Customer Payments", headers, rows,
+            dateColumns: [11, 12], moneyColumns: [5, 7, 8, 9], rateColumns: [10]);
+    }
+
     public async Task<CustomerPaymentResponse?> GetByIdAsync(Guid id)
     {
         var payment = await _paymentRepository.GetByIdAsync(id);

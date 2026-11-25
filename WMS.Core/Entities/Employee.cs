@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using WMS.Core.Identity;
 
 namespace WMS.Core.Entities;
 
@@ -24,6 +25,9 @@ public class Employee
     public decimal MonthlySalary { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    public Guid? CreatedByUserId { get; set; }
+    public ApplicationUser? CreatedByUser { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

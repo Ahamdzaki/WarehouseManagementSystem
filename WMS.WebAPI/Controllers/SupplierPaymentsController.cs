@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Exceptions;
@@ -9,6 +10,9 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class SupplierPaymentsController : ControllerBase
 {
+    private const string ExcelContentType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly ISupplierPaymentService _paymentService;
 
     public SupplierPaymentsController(ISupplierPaymentService paymentService)
@@ -81,5 +85,28 @@ public class SupplierPaymentsController : ControllerBase
     {
         var payments = await _paymentService.GetByInvoiceAsync(purchaseInvoiceId);
         return payments == null ? NotFound() : Ok(payments);
+    }
+
+    [HttpGet("export")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Export(
+        [FromQuery] Guid? supplierId,
+        [FromQuery] Guid? purchaseInvoiceId,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate)
+    {
+        try
+        {
+            var file = await _paymentService.ExportAsync(
+                supplierId, purchaseInvoiceId, fromDate, toDate);
+            return File(
+                file,
+                ExcelContentType,
+                $"supplier-payments-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 }

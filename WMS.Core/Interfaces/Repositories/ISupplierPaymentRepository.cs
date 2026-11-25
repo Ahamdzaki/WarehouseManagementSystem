@@ -1,3 +1,4 @@
+using WMS.Core.DTOs;
 using WMS.Core.Entities;
 
 namespace WMS.Core.Interfaces.Repositories;
@@ -5,6 +6,12 @@ namespace WMS.Core.Interfaces.Repositories;
 public interface ISupplierPaymentRepository
 {
     Task<List<SupplierPayment>> GetAllAsync(
+        Guid? supplierId,
+        Guid? purchaseInvoiceId,
+        DateTime? fromDate,
+        DateTime? toDate);
+
+    Task<List<SupplierPaymentExportRow>> GetForExportAsync(
         Guid? supplierId,
         Guid? purchaseInvoiceId,
         DateTime? fromDate,

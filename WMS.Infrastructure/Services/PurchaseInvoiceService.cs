@@ -63,6 +63,44 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         return invoice == null ? null : ToResponse(invoice);
     }
 
+    public async Task<(string InvoiceNumber, byte[] Content)?> DownloadPdfAsync(Guid id)
+    {
+        var invoice = await GetByIdAsync(id);
+        if (invoice == null)
+            return null;
+
+        var pdf = InvoicePdfGenerator.Create(new InvoicePdfDocument(
+            "Purchase Invoice",
+            invoice.InvoiceNumber,
+            invoice.InvoiceDate,
+            "Supplier",
+            invoice.SupplierName ?? string.Empty,
+            invoice.SupplierPhoneNumber,
+            invoice.SupplierAddress,
+            invoice.CurrencyCode ?? string.Empty,
+            invoice.TotalAmount,
+            invoice.PaidAmount,
+            invoice.RemainingAmount,
+            invoice.Status,
+            invoice.PaymentStatus,
+            invoice.ExchangeRate,
+            invoice.ExchangeRateDate,
+            invoice.TotalAmountUsd,
+            invoice.TotalAmountAfn,
+            invoice.PaidAmountUsd,
+            invoice.PaidAmountAfn,
+            invoice.RemainingAmountUsd,
+            invoice.RemainingAmountAfn,
+            invoice.Notes,
+            invoice.Items.Select(item => new InvoicePdfLine(
+                item.ProductName ?? string.Empty,
+                item.Quantity,
+                item.UnitPrice,
+                item.TotalPrice)).ToList()));
+
+        return (invoice.InvoiceNumber, pdf);
+    }
+
     public async Task<List<PurchaseInvoiceItemResponse>?> GetItemsAsync(Guid id)
     {
         var invoice = await _invoiceRepository.GetByIdAsync(id);
@@ -444,6 +482,8 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             InvoiceNumber = invoice.InvoiceNumber,
             SupplierId = invoice.SupplierId,
             SupplierName = invoice.Supplier?.SupplierName,
+            SupplierPhoneNumber = invoice.Supplier?.PhoneNumber,
+            SupplierAddress = invoice.Supplier?.Address,
             CurrencyId = invoice.CurrencyId,
             CurrencyCode = invoice.Currency?.CurrencyCode,
             InvoiceDate = invoice.InvoiceDate,

@@ -6,6 +6,7 @@ namespace WMS.Core.Interfaces.Services;
 public interface ICustomerDebtService
 {
     Task<List<CustomerDebtSummaryResponse>> GetAllAsync();
+    Task<byte[]> ExportAsync();
     Task<CustomerDebtSummaryResponse?> GetByCustomerAsync(Guid customerId);
     Task<List<CustomerDebtInvoiceResponse>?> GetInvoicesAsync(
         Guid customerId,

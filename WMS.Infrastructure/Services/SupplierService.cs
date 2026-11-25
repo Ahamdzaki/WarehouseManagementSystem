@@ -8,6 +8,10 @@ namespace WMS.Infrastructure.Services;
 
 public class SupplierService : ISupplierService
 {
+    private static readonly int[] SupportedPageSizes = [20, 50, 100];
+    private static readonly string[] SupportedSortFields =
+        ["SupplierName", "PhoneNumber", "CreatedAt"];
+
     private readonly ISupplierRepository _supplierRepository;
 
     public SupplierService(ISupplierRepository supplierRepository)
@@ -15,12 +19,100 @@ public class SupplierService : ISupplierService
         _supplierRepository = supplierRepository;
     }
 
-    // Get all active suppliers.
-    public async Task<List<SupplierResponse>> GetAllAsync()
+    public async Task<PagedResponse<SupplierResponse>> GetAllAsync(
+        SupplierQueryParameters query)
     {
-        var suppliers = await _supplierRepository.GetAllAsync();
+        ValidateQuery(query, validatePagination: true);
+        var (suppliers, totalCount) = await _supplierRepository.GetPageAsync(query);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
 
-        return suppliers.Select(ToResponse).ToList();
+        return new PagedResponse<SupplierResponse>
+        {
+            Items = suppliers.Select(ToResponse).ToList(),
+            PageNumber = query.PageNumber,
+            PageSize = query.PageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages,
+            HasPreviousPage = query.PageNumber > 1,
+            HasNextPage = query.PageNumber < totalPages
+        };
+    }
+
+    public async Task<byte[]> ExportSelectedAsync(
+        IReadOnlyCollection<Guid> supplierIds)
+    {
+        if (supplierIds == null || supplierIds.Count == 0 ||
+            supplierIds.Any(id => id == Guid.Empty))
+            throw new ArgumentException("Select at least one valid supplier to export.");
+
+        var ids = supplierIds.Distinct().ToArray();
+        var suppliers = await _supplierRepository.GetExportRowsByIdsAsync(ids);
+        if (suppliers.Count != ids.Length)
+            throw new ArgumentException("One or more selected suppliers do not exist.");
+
+        return CreateExcelFile(suppliers);
+    }
+
+    public async Task<byte[]> ExportCurrentPageAsync(SupplierQueryParameters query)
+    {
+        ValidateQuery(query, validatePagination: true);
+        var suppliers = await _supplierRepository.GetForExportAsync(query, true);
+        return CreateExcelFile(suppliers);
+    }
+
+    public async Task<byte[]> ExportAllAsync(SupplierQueryParameters query)
+    {
+        ValidateQuery(query, validatePagination: false);
+        var suppliers = await _supplierRepository.GetForExportAsync(query, false);
+        return CreateExcelFile(suppliers);
+    }
+
+    private static void ValidateQuery(
+        SupplierQueryParameters query,
+        bool validatePagination)
+    {
+        if (query.FromDate.HasValue && query.ToDate.HasValue &&
+            query.FromDate.Value.Date > query.ToDate.Value.Date)
+            throw new ArgumentException("The start date cannot be later than the end date.");
+
+        if (string.IsNullOrWhiteSpace(query.SortBy) ||
+            !SupportedSortFields.Contains(query.SortBy, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                "SortBy must be SupplierName, PhoneNumber, or CreatedAt.");
+
+        if (string.IsNullOrWhiteSpace(query.SortDirection) ||
+            (!query.SortDirection.Equals("asc", StringComparison.OrdinalIgnoreCase) &&
+             !query.SortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("SortDirection must be asc or desc.");
+
+        if (validatePagination)
+        {
+            if (query.PageNumber < 1)
+                throw new ArgumentException("PageNumber must be greater than zero.");
+            if ((long)(query.PageNumber - 1) * query.PageSize > int.MaxValue)
+                throw new ArgumentException("PageNumber is too large.");
+            if (!SupportedPageSizes.Contains(query.PageSize))
+                throw new ArgumentException("PageSize must be 20, 50, or 100.");
+        }
+    }
+
+    private static byte[] CreateExcelFile(IReadOnlyCollection<SupplierExportRow> suppliers)
+    {
+        var headers = new[]
+        {
+            "SupplierId", "SupplierName", "PhoneNumber", "Address", "IsActive", "CreatedAt"
+        };
+        var rows = suppliers.Select(supplier => (IReadOnlyList<object?>)[
+            supplier.SupplierId,
+            supplier.SupplierName,
+            supplier.PhoneNumber,
+            supplier.Address,
+            supplier.IsActive ? "Active" : "Inactive",
+            supplier.CreatedAt
+        ]);
+
+        return ExcelExportBuilder.Create(
+            "Suppliers", headers, rows, dateColumns: [6]);
     }
 
     // Get supplier by ID.
