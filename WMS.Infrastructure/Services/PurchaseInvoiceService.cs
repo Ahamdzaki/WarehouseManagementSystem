@@ -6,6 +6,7 @@ using WMS.Core.Enums;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
+using WMS.Core.Utilities;
 
 namespace WMS.Infrastructure.Services;
 
@@ -111,6 +112,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             PaidAmountUsd = 0,
             PaidAmountAfn = 0,
             Status = PurchaseInvoiceStatus.Draft,
+            PaymentStatus = PaymentStatus.Unpaid,
             Notes = request.Notes?.Trim(),
             CreatedAt = DateTime.UtcNow,
             Items = items
@@ -244,6 +246,11 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
 
         if (invoice.Status == PurchaseInvoiceStatus.Confirmed)
         {
+            if (invoice.PaidAmount > 0)
+                throw new BusinessRuleException(
+                    "This purchase invoice has supplier payments. " +
+                    "Record a refund or correction before cancelling it.");
+
             var groupedItems = invoice.Items
                 .GroupBy(item => item.ProductId)
                 .Select(group => new
@@ -398,30 +405,10 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         decimal amount,
         string currencyCode,
         decimal rate)
-    {
-        if (rate <= 0)
-            throw new ArgumentException(
-                "The exchange rate must be greater than zero.");
-
-        var code = currencyCode.Trim().ToUpperInvariant();
-
-        if (code == "USD")
-        {
-            return (
-                Math.Round(amount, 2, MidpointRounding.AwayFromZero),
-                Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero));
-        }
-
-        if (code == "AFN")
-        {
-            return (
-                Math.Round(amount / rate, 2, MidpointRounding.AwayFromZero),
-                Math.Round(amount, 2, MidpointRounding.AwayFromZero));
-        }
-
-        throw new ArgumentException(
-            "Only USD and AFN amounts can be converted.");
-    }
+        => CurrencyConverter.ConvertToUsdAndAfn(
+            amount,
+            currencyCode,
+            rate);
 
     private async Task SaveAsync()
     {
@@ -473,6 +460,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             RemainingAmountUsd = remainingUsd,
             RemainingAmountAfn = remainingAfn,
             Status = invoice.Status.ToString(),
+            PaymentStatus = invoice.PaymentStatus.ToString(),
             Notes = invoice.Notes,
             CreatedAt = invoice.CreatedAt,
             UpdatedAt = invoice.UpdatedAt,

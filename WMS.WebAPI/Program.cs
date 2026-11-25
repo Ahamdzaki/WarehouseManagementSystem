@@ -187,6 +187,12 @@ builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
 builder.Services.AddScoped<IPurchaseInvoiceRepository, PurchaseInvoiceRepository>();
 builder.Services.AddScoped<IPurchaseInvoiceService, PurchaseInvoiceService>();
 
+// Supplier Payments and Debts
+builder.Services.AddScoped<ISupplierPaymentRepository, SupplierPaymentRepository>();
+builder.Services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
+builder.Services.AddScoped<ISupplierDebtRepository, SupplierDebtRepository>();
+builder.Services.AddScoped<ISupplierDebtService, SupplierDebtService>();
+
 // Build application.
 var app = builder.Build();
 

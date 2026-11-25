@@ -6,6 +6,7 @@ using WMS.Core.Enums;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
+using WMS.Core.Utilities;
 
 namespace WMS.Infrastructure.Services;
 
@@ -448,50 +449,14 @@ public class SalesInvoiceService : ISalesInvoiceService
         return items;
     }
 
-    // Converts an amount using the frozen invoice convention.
-    // 1 USD = exchangeRate AFN.
     private static (decimal Usd, decimal Afn) ConvertAmounts(
         decimal amount,
         string currencyCode,
         decimal exchangeRate)
-    {
-        if (exchangeRate <= 0)
-            throw new ArgumentException(
-                "The invoice exchange rate must be greater than zero.");
-
-        var code = currencyCode.Trim().ToUpperInvariant();
-
-        if (code == "USD")
-        {
-            var usd = Math.Round(
-                amount,
-                2,
-                MidpointRounding.AwayFromZero);
-            var afn = Math.Round(
-                amount * exchangeRate,
-                2,
-                MidpointRounding.AwayFromZero);
-
-            return (usd, afn);
-        }
-
-        if (code == "AFN")
-        {
-            var afn = Math.Round(
-                amount,
-                2,
-                MidpointRounding.AwayFromZero);
-            var usd = Math.Round(
-                amount / exchangeRate,
-                2,
-                MidpointRounding.AwayFromZero);
-
-            return (usd, afn);
-        }
-
-        throw new ArgumentException(
-            "Only USD and AFN invoice amounts can be converted.");
-    }
+        => CurrencyConverter.ConvertToUsdAndAfn(
+            amount,
+            currencyCode,
+            exchangeRate);
 
     // Save changes and handle concurrency conflicts.
     private async Task SaveAsync()

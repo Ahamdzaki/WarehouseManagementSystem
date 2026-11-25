@@ -36,6 +36,7 @@ public class ApplicationDbContext
     public DbSet<StockMovement> StockMovements { get; set; }
     public DbSet<PurchaseInvoice> PurchaseInvoices { get; set; }
     public DbSet<PurchaseInvoiceItem> PurchaseInvoiceItems { get; set; }
+    public DbSet<SupplierPayment> SupplierPayments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -237,6 +238,26 @@ public class ApplicationDbContext
             .Property(i => i.PaidAmountAfn)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<SupplierPayment>()
+            .Property(p => p.Amount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .Property(p => p.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .Property(p => p.AmountUsd)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .Property(p => p.AmountAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .Property(p => p.AmountInInvoiceCurrency)
+            .HasPrecision(18, 2);
+
         modelBuilder.Entity<PurchaseInvoiceItem>()
             .Property(i => i.Quantity)
             .HasPrecision(18, 3);
@@ -346,6 +367,48 @@ public class ApplicationDbContext
             .Property(i => i.Status)
             .HasConversion<string>()
             .HasMaxLength(20);
+
+        modelBuilder.Entity<PurchaseInvoice>()
+            .Property(i => i.PaymentStatus)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasOne(payment => payment.PurchaseInvoice)
+            .WithMany(invoice => invoice.SupplierPayments)
+            .HasForeignKey(payment => payment.PurchaseInvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasOne(payment => payment.Supplier)
+            .WithMany()
+            .HasForeignKey(payment => payment.SupplierId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasOne(payment => payment.Currency)
+            .WithMany()
+            .HasForeignKey(payment => payment.CurrencyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasIndex(payment => new
+            {
+                payment.SupplierId,
+                payment.PaymentDate
+            });
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasIndex(payment => payment.PurchaseInvoiceId);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .HasIndex(payment => payment.CurrencyId);
+
+        modelBuilder.Entity<SupplierPayment>()
+            .ToTable(table => table.HasCheckConstraint(
+                "CK_SupplierPayments_Amount",
+                "[Amount] > 0 AND [AmountInInvoiceCurrency] > 0 AND " +
+                "[AmountUsd] >= 0 AND [AmountAfn] >= 0"));
 
         modelBuilder.Entity<PurchaseInvoiceItem>()
             .HasOne(i => i.PurchaseInvoice)

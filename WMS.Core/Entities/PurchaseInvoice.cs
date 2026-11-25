@@ -37,6 +37,8 @@ public class PurchaseInvoice
 
     public PurchaseInvoiceStatus Status { get; set; } = PurchaseInvoiceStatus.Draft;
 
+    public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Unpaid;
+
     [MaxLength(500)]
     public string? Notes { get; set; }
 
@@ -47,4 +49,6 @@ public class PurchaseInvoice
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public List<PurchaseInvoiceItem> Items { get; set; } = new();
+
+    public List<SupplierPayment> SupplierPayments { get; set; } = new();
 }
