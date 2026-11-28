@@ -199,6 +199,10 @@ builder.Services.AddScoped<ICustomerPaymentService, CustomerPaymentService>();
 builder.Services.AddScoped<ICustomerDebtRepository, CustomerDebtRepository>();
 builder.Services.AddScoped<ICustomerDebtService, CustomerDebtService>();
 
+// Dashboard
+builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
 // Build application.
 var app = builder.Build();
 
