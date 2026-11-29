@@ -23,7 +23,7 @@ public class EmployeeSalaryService : IEmployeeSalaryService
 
     public async Task<SalaryResponse> GenerateAsync(GenerateSalaryRequest request)
     {
-        ValidateMonthAndYear(request.SalaryMonth, request.SalaryYear);
+        ValidateSalaryDate(request.SalaryDate);
 
         var employee = await _employeeRepository.GetByIdAsync(request.EmployeeId);
 
@@ -33,22 +33,28 @@ public class EmployeeSalaryService : IEmployeeSalaryService
         if (!employee.IsActive)
             throw new BusinessRuleException("Only active employees can receive a new salary record.");
 
-        var existing = await _salaryRepository.GetByEmployeeMonthAndYearAsync(
+        if (employee.MonthlySalary <= 0)
+            throw new BusinessRuleException(
+                "The employee must have a monthly salary greater than zero AFN before a salary record can be generated.");
+
+        if (employee.MonthlySalary > 9999999999999999.99m)
+            throw new BusinessRuleException(
+                "The employee monthly salary exceeds the supported decimal(18,2) database range.");
+
+        var existing = await _salaryRepository.GetByEmployeeAndSalaryDateAsync(
             request.EmployeeId,
-            request.SalaryMonth,
-            request.SalaryYear);
+            request.SalaryDate);
 
         if (existing != null)
             throw new BusinessRuleException(
-                "A salary record already exists for this employee and month/year.");
+                "A salary record already exists for this employee and salary date.");
 
         var salary = new EmployeeSalary
         {
             EmployeeSalaryId = Guid.NewGuid(),
             EmployeeId = employee.EmployeeId,
             Employee = employee,
-            SalaryMonth = request.SalaryMonth,
-            SalaryYear = request.SalaryYear,
+            SalaryDate = request.SalaryDate,
             MonthlySalary = Math.Round(
                 employee.MonthlySalary,
                 2,
@@ -65,10 +71,12 @@ public class EmployeeSalaryService : IEmployeeSalaryService
         {
             await _salaryRepository.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_EmployeeSalaries_EmployeeId_SalaryMonth_SalaryYear") == true)
+        catch (DbUpdateException ex) when (
+            ex.InnerException?.Message.Contains(
+                "IX_EmployeeSalaries_EmployeeId_SalaryDate") == true)
         {
             throw new BusinessRuleException(
-                "A salary record already exists for this employee and month/year.");
+                "A salary record already exists for this employee and salary date.");
         }
 
         salary.Employee = employee;
@@ -77,26 +85,25 @@ public class EmployeeSalaryService : IEmployeeSalaryService
 
     public async Task<List<SalaryResponse>> GetAllAsync(SalaryQueryParameters? query = null)
     {
-        if (query?.EmployeeId.HasValue == true)
+        if (query?.FromDate.HasValue == true &&
+            query.ToDate.HasValue &&
+            query.FromDate.Value > query.ToDate.Value)
         {
-            var employeeSalaries = await _salaryRepository.GetByEmployeeAsync(
-                query.EmployeeId.Value);
-
-            return employeeSalaries.Select(ToResponse).ToList();
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
         }
 
-        if (query?.SalaryMonth.HasValue == true && query.SalaryYear.HasValue == true)
-        {
-            ValidateMonthAndYear(query.SalaryMonth.Value, query.SalaryYear.Value);
+        var salaries = query?.EmployeeId.HasValue == true
+            ? await _salaryRepository.GetByEmployeeAsync(
+                query.EmployeeId.Value,
+                query.SalaryDate,
+                query.FromDate,
+                query.ToDate)
+            : await _salaryRepository.GetAllAsync(
+                query?.SalaryDate,
+                query?.FromDate,
+                query?.ToDate);
 
-            var employeeSalaries = await _salaryRepository.GetByMonthAndYearAsync(
-                query.SalaryMonth.Value,
-                query.SalaryYear.Value);
-
-            return employeeSalaries.Select(ToResponse).ToList();
-        }
-
-        var salaries = await _salaryRepository.GetAllAsync();
         return salaries.Select(ToResponse).ToList();
     }
 
@@ -184,13 +191,10 @@ public class EmployeeSalaryService : IEmployeeSalaryService
         return ToResponse(salary);
     }
 
-    private static void ValidateMonthAndYear(int month, int year)
+    private static void ValidateSalaryDate(DateOnly salaryDate)
     {
-        if (month < 1 || month > 12)
-            throw new ArgumentException("Salary month must be between 1 and 12.");
-
-        if (year < 2000 || year > 2100)
-            throw new ArgumentException("Salary year must be between 2000 and 2100.");
+        if (salaryDate == default)
+            throw new ArgumentException("A valid Gregorian salary date is required.");
     }
 
     private static SalaryResponse ToResponse(EmployeeSalary salary)
@@ -200,8 +204,7 @@ public class EmployeeSalaryService : IEmployeeSalaryService
             EmployeeSalaryId = salary.EmployeeSalaryId,
             EmployeeId = salary.EmployeeId,
             EmployeeName = salary.Employee?.FullName,
-            SalaryMonth = salary.SalaryMonth,
-            SalaryYear = salary.SalaryYear,
+            SalaryDate = salary.SalaryDate,
             MonthlySalary = salary.MonthlySalary,
             PaidAmount = salary.PaidAmount,
             RemainingAmount = salary.MonthlySalary - salary.PaidAmount,

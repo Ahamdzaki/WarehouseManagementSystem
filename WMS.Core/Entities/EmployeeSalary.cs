@@ -10,8 +10,8 @@ public class EmployeeSalary
     public Guid EmployeeId { get; set; }
     public Employee? Employee { get; set; }
 
-    public int SalaryMonth { get; set; }
-    public int SalaryYear { get; set; }
+    // Nullable only for existing records awaiting an approved historical date.
+    public DateOnly? SalaryDate { get; set; }
 
     // Salary snapshot in AFN. It does not change after this record is generated.
     public decimal MonthlySalary { get; set; }

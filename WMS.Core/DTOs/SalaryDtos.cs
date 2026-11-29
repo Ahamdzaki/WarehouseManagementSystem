@@ -7,16 +7,13 @@ public class GenerateSalaryRequest
     [Required]
     public Guid EmployeeId { get; set; }
 
-    [Range(1, 12)]
-    public int SalaryMonth { get; set; }
-
-    [Range(2000, 2100)]
-    public int SalaryYear { get; set; }
+    [Required]
+    public DateOnly SalaryDate { get; set; }
 }
 
 public class SalaryPaymentRequest
 {
-    [Range(typeof(decimal), "0.01", "1000000000")]
+    [Range(typeof(decimal), "0.01", "9999999999999999.99")]
     public decimal Amount { get; set; }
 
     public DateTime? PaymentDate { get; set; }
@@ -45,8 +42,9 @@ public class SalaryPaymentResponse
 public class SalaryQueryParameters
 {
     public Guid? EmployeeId { get; set; }
-    public int? SalaryMonth { get; set; }
-    public int? SalaryYear { get; set; }
+    public DateOnly? SalaryDate { get; set; }
+    public DateOnly? FromDate { get; set; }
+    public DateOnly? ToDate { get; set; }
 }
 
 public class SalaryResponse
@@ -55,8 +53,7 @@ public class SalaryResponse
     public Guid EmployeeId { get; set; }
     public string? EmployeeName { get; set; }
 
-    public int SalaryMonth { get; set; }
-    public int SalaryYear { get; set; }
+    public DateOnly? SalaryDate { get; set; }
 
     // Historical AFN salary snapshot.
     public decimal MonthlySalary { get; set; }

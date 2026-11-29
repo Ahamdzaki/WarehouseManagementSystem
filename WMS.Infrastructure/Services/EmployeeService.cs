@@ -215,9 +215,12 @@ public class EmployeeService : IEmployeeService
             throw new ArgumentException("Position is required.");
         if (request.HireDate == default)
             throw new ArgumentException("Hire date is required.");
-        if (request.MonthlySalary < 0)
+        if (request.MonthlySalary <= 0)
             throw new ArgumentException(
-                "Monthly salary cannot be negative. Salary is recorded in AFN.");
+                "Monthly salary must be greater than zero AFN.");
+        if (request.MonthlySalary > 9999999999999999.99m)
+            throw new ArgumentException(
+                "Monthly salary exceeds the supported decimal(18,2) database range.");
     }
 
     private static void ValidateUpdateRequest(UpdateEmployeeRequest request)
@@ -228,9 +231,12 @@ public class EmployeeService : IEmployeeService
             throw new ArgumentException("Position is required.");
         if (request.HireDate == default)
             throw new ArgumentException("Hire date is required.");
-        if (request.MonthlySalary < 0)
+        if (request.MonthlySalary <= 0)
             throw new ArgumentException(
-                "Monthly salary cannot be negative. Salary is recorded in AFN.");
+                "Monthly salary must be greater than zero AFN.");
+        if (request.MonthlySalary > 9999999999999999.99m)
+            throw new ArgumentException(
+                "Monthly salary exceeds the supported decimal(18,2) database range.");
     }
 
     private static byte[] CreateExcelFile(IReadOnlyCollection<EmployeeExportRow> employees)

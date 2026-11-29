@@ -4,20 +4,22 @@ namespace WMS.Core.Interfaces.Repositories;
 
 public interface IEmployeeSalaryRepository
 {
-    Task<List<EmployeeSalary>> GetAllAsync();
+    Task<List<EmployeeSalary>> GetAllAsync(
+        DateOnly? salaryDate = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null);
 
     Task<EmployeeSalary?> GetByIdAsync(Guid id);
 
-    Task<EmployeeSalary?> GetByEmployeeMonthAndYearAsync(
+    Task<EmployeeSalary?> GetByEmployeeAndSalaryDateAsync(
         Guid employeeId,
-        int salaryMonth,
-        int salaryYear);
+        DateOnly salaryDate);
 
-    Task<List<EmployeeSalary>> GetByEmployeeAsync(Guid employeeId);
-
-    Task<List<EmployeeSalary>> GetByMonthAndYearAsync(
-        int salaryMonth,
-        int salaryYear);
+    Task<List<EmployeeSalary>> GetByEmployeeAsync(
+        Guid employeeId,
+        DateOnly? salaryDate = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null);
 
     Task<List<SalaryPayment>> GetPaymentsAsync(Guid employeeSalaryId);
 

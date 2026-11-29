@@ -354,11 +354,8 @@ namespace WMS.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<int>("SalaryMonth")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SalaryYear")
-                        .HasColumnType("int");
+                    b.Property<DateOnly?>("SalaryDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -370,13 +367,12 @@ namespace WMS.Infrastructure.Migrations
 
                     b.HasKey("EmployeeSalaryId");
 
-                    b.HasIndex("EmployeeId", "SalaryMonth", "SalaryYear")
-                        .IsUnique();
+                    b.HasIndex("EmployeeId", "SalaryDate")
+                        .IsUnique()
+                        .HasFilter("[SalaryDate] IS NOT NULL");
 
                     b.ToTable("EmployeeSalaries", t =>
                         {
-                            t.HasCheckConstraint("CK_EmployeeSalaries_Month", "[SalaryMonth] >= 1 AND [SalaryMonth] <= 12");
-
                             t.HasCheckConstraint("CK_EmployeeSalaries_PaidAmount", "[PaidAmount] >= 0 AND [PaidAmount] <= [MonthlySalary]");
                         });
                 });

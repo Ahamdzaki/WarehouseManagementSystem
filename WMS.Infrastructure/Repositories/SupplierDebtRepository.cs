@@ -44,7 +44,9 @@ public class SupplierDebtRepository : ISupplierDebtRepository
         var query = _context.PurchaseInvoices
             .Include(invoice => invoice.Currency)
             .AsNoTracking()
-            .Where(invoice => invoice.SupplierId == supplierId);
+            .Where(invoice =>
+                invoice.SupplierId == supplierId &&
+                invoice.Status == PurchaseInvoiceStatus.Confirmed);
 
         if (fromDate.HasValue)
         {

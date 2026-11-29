@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using WMS.Core.Entities;
+using WMS.Core.Enums;
 using WMS.Core.Identity;
 
 namespace WMS.Infrastructure.DatabaseContext;
@@ -363,13 +364,9 @@ public class ApplicationDbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<EmployeeSalary>()
-            .HasIndex(s => new
-            {
-                s.EmployeeId,
-                s.SalaryMonth,
-                s.SalaryYear
-            })
-            .IsUnique();
+            .HasIndex(s => new { s.EmployeeId, s.SalaryDate })
+            .IsUnique()
+            .HasFilter("[SalaryDate] IS NOT NULL");
 
         modelBuilder.Entity<EmployeeSalary>()
             .Property(s => s.Status)
@@ -381,11 +378,6 @@ public class ApplicationDbContext
             .WithMany(s => s.Payments)
             .HasForeignKey(p => p.EmployeeSalaryId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder.Entity<EmployeeSalary>()
-            .ToTable(t => t.HasCheckConstraint(
-                "CK_EmployeeSalaries_Month",
-                "[SalaryMonth] >= 1 AND [SalaryMonth] <= 12"));
 
         modelBuilder.Entity<EmployeeSalary>()
             .ToTable(t => t.HasCheckConstraint(

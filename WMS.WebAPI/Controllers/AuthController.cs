@@ -14,6 +14,7 @@ using System.Data;
 using WMS.Core.Identity;
 using WMS.Core.DTOs;
 using WMS.Core.Entities;
+using WMS.Core.Interfaces.Services;
 using WMS.Infrastructure.DatabaseContext;
 
 namespace WMS.WebAPI.Controllers;
@@ -23,23 +24,23 @@ namespace WMS.WebAPI.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
     private readonly ApplicationDbContext _context;
+    private readonly IAdminAccountService _adminAccountService;
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
-        RoleManager<ApplicationRole> roleManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        IAdminAccountService adminAccountService)
     {
         _userManager = userManager;
-        _roleManager = roleManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _context = context;
+        _adminAccountService = adminAccountService;
     }
 
     // Generate a secure random refresh token.
@@ -180,71 +181,55 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
-        if (await _userManager.Users.AnyAsync())
+        var result = await _adminAccountService.RegisterFirstAdminAsync(request);
+
+        if (result.BootstrapAlreadyCompleted)
         {
             return Conflict(new
             {
-                message = "The administrator account has already been created."
+                message = "The initial administrator account has already been created."
             });
         }
-
-        string phoneNumber = request.PhoneNumber.Trim();
-
-        var user = new ApplicationUser
-        {
-            FullName = request.FullName.Trim(),
-            UserName = phoneNumber,
-            PhoneNumber = phoneNumber
-        };
-
-        var result = await _userManager.CreateAsync(
-            user,
-            request.Password);
 
         if (!result.Succeeded)
         {
             return BadRequest(new
             {
-                errors = result.Errors.Select(x => x.Description)
-            });
-        }
-
-        if (!await _roleManager.RoleExistsAsync("Admin"))
-        {
-            var roleResult = await _roleManager.CreateAsync(
-                new ApplicationRole { Name = "Admin" });
-
-            if (!roleResult.Succeeded)
-            {
-                await _userManager.DeleteAsync(user);
-
-                return BadRequest(new
-                {
-                    errors = roleResult.Errors.Select(x => x.Description)
-                });
-            }
-        }
-
-        var assignmentResult = await _userManager.AddToRoleAsync(
-            user,
-            "Admin");
-
-        if (!assignmentResult.Succeeded)
-        {
-            await _userManager.DeleteAsync(user);
-
-            return BadRequest(new
-            {
-                errors = assignmentResult.Errors.Select(x => x.Description)
+                errors = result.Errors
             });
         }
 
         return Ok(new
         {
             message = "Administrator account created successfully.",
-            userId = user.Id,
-            fullName = user.FullName,
-            phoneNumber = user.PhoneNumber
+            userId = result.UserId,
+            fullName = result.FullName,
+            phoneNumber = result.PhoneNumber
+        });
+    }
+
+    // Create additional administrators through an already authenticated Admin.
+    [Authorize(Roles = "Admin")]
+    [HttpPost("create-admin")]
+    public async Task<IActionResult> CreateAdmin(CreateAdminRequest request)
+    {
+        var result = await _adminAccountService.CreateAdminAsync(request);
+
+        if (!result.Succeeded)
+        {
+            return BadRequest(new
+            {
+                errors = result.Errors
+            });
+        }
+
+        return StatusCode(StatusCodes.Status201Created, new
+        {
+            userId = result.UserId,
+            fullName = result.FullName,
+            email = result.Email,
+            phoneNumber = result.PhoneNumber,
+            roles = new[] { "Admin" }
         });
     }
 
@@ -265,10 +250,13 @@ public class AuthController : ControllerBase
             });
         }
 
-        var result = await _signInManager.CheckPasswordSignInAsync(
-            user,
-            request.Password,
-            lockoutOnFailure: true);
+        var result = await _adminAccountService
+            .ExecuteSignInWithLastAdminProtectionAsync(
+                user,
+                lockoutOnFailure => _signInManager.CheckPasswordSignInAsync(
+                    user,
+                    request.Password,
+                    lockoutOnFailure));
 
         if (!result.Succeeded)
         {
@@ -345,11 +333,11 @@ public class AuthController : ControllerBase
         var user = await _userManager.FindByIdAsync(
             oldToken.UserId.ToString());
 
-        if (user == null)
+        if (user == null || await _userManager.IsLockedOutAsync(user))
         {
             return Unauthorized(new
             {
-                message = "User not found."
+                message = "The account is unavailable. Please log in again or contact an administrator."
             });
         }
 
@@ -486,23 +474,21 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Remove all refresh tokens first.
-        var refreshTokens = await _context.RefreshTokens
-            .Where(x => x.UserId == user.Id)
-            .ToListAsync();
+        var result = await _adminAccountService.DeleteAdminAccountAsync(user);
 
-        _context.RefreshTokens.RemoveRange(refreshTokens);
-
-        await _context.SaveChangesAsync();
-
-        // Delete the Identity account.
-        var result = await _userManager.DeleteAsync(user);
+        if (result.LastUsableAdmin)
+        {
+            return Conflict(new
+            {
+                message = "This account cannot be deleted because it is the last usable Admin account."
+            });
+        }
 
         if (!result.Succeeded)
         {
             return BadRequest(new
             {
-                errors = result.Errors.Select(x => x.Description)
+                errors = result.Errors
             });
         }
 

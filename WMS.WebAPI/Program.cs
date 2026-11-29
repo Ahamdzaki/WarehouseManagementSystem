@@ -20,6 +20,31 @@ var builder = WebApplication.CreateBuilder(args);
 // Register controllers.
 builder.Services.AddControllers();
 
+// Allow the local Next.js frontend to call the API in development. Deployments
+// can provide their own origins through Cors:AllowedOrigins configuration.
+var allowedFrontendOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .GetChildren()
+    .Select(origin => origin.Value)
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Cast<string>()
+    .ToArray();
+
+if (builder.Environment.IsDevelopment() && allowedFrontendOrigins.Length == 0)
+{
+    allowedFrontendOrigins = ["http://localhost:3000", "http://127.0.0.1:3000"];
+}
+
+builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
+{
+    if (allowedFrontendOrigins.Length > 0)
+    {
+        policy.WithOrigins(allowedFrontendOrigins);
+    }
+
+    policy.AllowAnyHeader().AllowAnyMethod();
+}));
+
 // Register EF Core and connect to SQL Server.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(
@@ -72,6 +97,7 @@ builder.Services.AddAuthentication(options =>
 
         ValidIssuer = jwtIssuer,
         ValidAudience = jwtAudience,
+        RoleClaimType = ClaimTypes.Role,
 
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey)),
@@ -99,21 +125,38 @@ builder.Services.AddAuthentication(options =>
 
             if (user == null ||
                 string.IsNullOrEmpty(securityStamp) ||
-                user.SecurityStamp != securityStamp)
+                user.SecurityStamp != securityStamp ||
+                await userManager.IsLockedOutAsync(user))
             {
                 context.Fail("This access token is no longer valid.");
+                return;
             }
+
+            // Role claims are signed into the token. Compare them with Identity so
+            // a removed or changed role cannot remain effective until token expiry.
+            var tokenRoles = context.Principal!.FindAll(ClaimTypes.Role)
+                .Select(claim => claim.Value)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var currentRoles = (await userManager.GetRolesAsync(user))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (!tokenRoles.SetEquals(currentRoles))
+                context.Fail("The roles for this access token are no longer current.");
         }
     };
 });
 
-// Require authentication for all endpoints by default.
+// All protected application endpoints require an authenticated Admin.
 builder.Services.AddAuthorization(options =>
 {
-    options.FallbackPolicy =
-        new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-            .RequireAuthenticatedUser()
-            .Build();
+    var adminPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireRole("Admin")
+        .Build();
+
+    options.AddPolicy("AdminOnly", adminPolicy);
+    options.DefaultPolicy = adminPolicy;
+    options.FallbackPolicy = adminPolicy;
 });
 
 // Register OpenAPI documentation.
@@ -203,6 +246,9 @@ builder.Services.AddScoped<ICustomerDebtService, CustomerDebtService>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
+// Identity-backed administrator provisioning
+builder.Services.AddScoped<IAdminAccountService, AdminAccountService>();
+
 // Build application.
 var app = builder.Build();
 
@@ -216,6 +262,9 @@ if (app.Environment.IsDevelopment())
 
 // Redirect HTTP requests to HTTPS.
 app.UseHttpsRedirection();
+
+app.UseRouting();
+app.UseCors("Frontend");
 
 // Authentication must come before authorization.
 app.UseAuthentication();

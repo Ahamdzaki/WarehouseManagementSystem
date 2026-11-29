@@ -39,14 +39,16 @@ public class EmployeeSalariesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<SalaryResponse>>> GetAll(
         [FromQuery] Guid? employeeId,
-        [FromQuery] int? salaryMonth,
-        [FromQuery] int? salaryYear)
+        [FromQuery] DateOnly? salaryDate,
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate)
     {
         var query = new SalaryQueryParameters
         {
             EmployeeId = employeeId,
-            SalaryMonth = salaryMonth,
-            SalaryYear = salaryYear
+            SalaryDate = salaryDate,
+            FromDate = fromDate,
+            ToDate = toDate
         };
 
         try

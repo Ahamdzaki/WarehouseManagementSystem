@@ -14,14 +14,20 @@ public class EmployeeSalaryRepository : IEmployeeSalaryRepository
         _context = context;
     }
 
-    public async Task<List<EmployeeSalary>> GetAllAsync()
+    public async Task<List<EmployeeSalary>> GetAllAsync(
+        DateOnly? salaryDate = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null)
     {
-        return await _context.EmployeeSalaries
+        var query = _context.EmployeeSalaries.AsQueryable();
+        query = ApplyDateFilters(query, salaryDate, fromDate, toDate);
+
+        return await query
             .Include(s => s.Employee)
             .Include(s => s.Payments)
             .AsNoTracking()
-            .OrderByDescending(s => s.SalaryYear)
-            .ThenByDescending(s => s.SalaryMonth)
+            .OrderByDescending(s => s.SalaryDate)
+            .ThenByDescending(s => s.CreatedAt)
             .ToListAsync();
     }
 
@@ -33,44 +39,51 @@ public class EmployeeSalaryRepository : IEmployeeSalaryRepository
             .FirstOrDefaultAsync(s => s.EmployeeSalaryId == id);
     }
 
-    public async Task<EmployeeSalary?> GetByEmployeeMonthAndYearAsync(
+    public async Task<EmployeeSalary?> GetByEmployeeAndSalaryDateAsync(
         Guid employeeId,
-        int salaryMonth,
-        int salaryYear)
+        DateOnly salaryDate)
     {
         return await _context.EmployeeSalaries
             .Include(s => s.Employee)
             .Include(s => s.Payments)
             .FirstOrDefaultAsync(s =>
                 s.EmployeeId == employeeId &&
-                s.SalaryMonth == salaryMonth &&
-                s.SalaryYear == salaryYear);
+                s.SalaryDate == salaryDate);
     }
 
-    public async Task<List<EmployeeSalary>> GetByEmployeeAsync(Guid employeeId)
+    public async Task<List<EmployeeSalary>> GetByEmployeeAsync(
+        Guid employeeId,
+        DateOnly? salaryDate = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null)
     {
-        return await _context.EmployeeSalaries
+        var query = _context.EmployeeSalaries
+            .Where(s => s.EmployeeId == employeeId);
+        query = ApplyDateFilters(query, salaryDate, fromDate, toDate);
+
+        return await query
             .Include(s => s.Employee)
             .Include(s => s.Payments)
             .AsNoTracking()
-            .Where(s => s.EmployeeId == employeeId)
-            .OrderByDescending(s => s.SalaryYear)
-            .ThenByDescending(s => s.SalaryMonth)
+            .OrderByDescending(s => s.SalaryDate)
+            .ThenByDescending(s => s.CreatedAt)
             .ToListAsync();
     }
 
-    public async Task<List<EmployeeSalary>> GetByMonthAndYearAsync(
-        int salaryMonth,
-        int salaryYear)
+    private static IQueryable<EmployeeSalary> ApplyDateFilters(
+        IQueryable<EmployeeSalary> query,
+        DateOnly? salaryDate,
+        DateOnly? fromDate,
+        DateOnly? toDate)
     {
-        return await _context.EmployeeSalaries
-            .Include(s => s.Employee)
-            .Include(s => s.Payments)
-            .AsNoTracking()
-            .Where(s => s.SalaryMonth == salaryMonth &&
-                        s.SalaryYear == salaryYear)
-            .OrderBy(s => s.Employee!.FullName)
-            .ToListAsync();
+        if (salaryDate.HasValue)
+            query = query.Where(salary => salary.SalaryDate == salaryDate.Value);
+        if (fromDate.HasValue)
+            query = query.Where(salary => salary.SalaryDate >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(salary => salary.SalaryDate <= toDate.Value);
+
+        return query;
     }
 
     public async Task<List<SalaryPayment>> GetPaymentsAsync(Guid employeeSalaryId)

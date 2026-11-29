@@ -18,7 +18,7 @@ public class CreateEmployeeRequest
 
     public DateTime HireDate { get; set; }
 
-    [Range(0, 1000000000)]
+    [Range(typeof(decimal), "0.01", "9999999999999999.99")]
     public decimal MonthlySalary { get; set; }
 }
 
@@ -38,7 +38,7 @@ public class UpdateEmployeeRequest
 
     public DateTime HireDate { get; set; }
 
-    [Range(0, 1000000000)]
+    [Range(typeof(decimal), "0.01", "9999999999999999.99")]
     public decimal MonthlySalary { get; set; }
 
     public bool IsActive { get; set; }
