@@ -168,8 +168,20 @@ public abstract class PersianDocumentBase : IDocument
                 Cell().Text(PersianFormat.Number(i + 1));
                 Cell().Text(item.ProductName);
                 Cell().Text(PersianFormat.Number(item.Quantity));
-                Cell().Text(PersianFormat.Money(item.UnitPrice, currency));
-                Cell().Text(PersianFormat.Money(item.TotalPrice, currency)).Bold();
+                var lineCurrency = string.IsNullOrWhiteSpace(item.Currency)
+                    ? currency
+                    : item.Currency;
+                var foreign = !lineCurrency.Trim().Equals(
+                    currency.Trim(), StringComparison.OrdinalIgnoreCase);
+
+                Cell().Text(PersianFormat.Money(item.UnitPrice, lineCurrency));
+                Cell().Column(total =>
+                {
+                    total.Item().Text(PersianFormat.Money(item.TotalPrice, lineCurrency)).Bold();
+                    if (foreign)
+                        total.Item().Text(PersianFormat.Money(item.InvoiceTotal, currency))
+                            .FontSize(8).FontColor(Muted);
+                });
             }
         });
     }

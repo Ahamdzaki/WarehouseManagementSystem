@@ -29,6 +29,9 @@ public class PurchaseInvoice
     // Frozen AFN-per-USD rate for this invoice.
     public decimal ExchangeRate { get; set; }
     public DateTime ExchangeRateDate { get; set; }
+    // True when the user entered this invoice's rate instead of the
+    // exchange-rate table's rate for the invoice date.
+    public bool ExchangeRateIsManual { get; set; }
 
     public decimal TotalAmountUsd { get; set; }
     public decimal TotalAmountAfn { get; set; }

@@ -13,6 +13,11 @@ public class SalesInvoiceItemRequest
     // product is priced in the same currency as the invoice.
     [Range(0, 1000000000)]
     public decimal? UnitPrice { get; set; }
+
+    // USD or AFN. Empty keeps the old meaning: the price is in the invoice
+    // currency (or, with no price, the product's own price and currency).
+    [RegularExpression("^(?i)(USD|AFN)$")]
+    public string? CurrencyCode { get; set; }
 }
 
 public class CreateSalesInvoiceRequest
@@ -22,6 +27,11 @@ public class CreateSalesInvoiceRequest
 
     // Optional. If empty, today is used.
     public DateTime? InvoiceDate { get; set; }
+
+    // Optional. A rate for this invoice instead of the exchange-rate table's
+    // rate for the invoice date (1 USD = rate AFN).
+    [Range(typeof(decimal), "0.000001", "1000000000")]
+    public decimal? ExchangeRate { get; set; }
 
     [MaxLength(500)]
     public string? Notes { get; set; }
@@ -60,6 +70,13 @@ public class SalesInvoiceItemResponse
     public decimal UnitPriceAfn { get; set; }
     public decimal TotalPriceUsd { get; set; }
     public decimal TotalPriceAfn { get; set; }
+
+    public string LineCurrencyCode { get; set; } = string.Empty;
+    public decimal LineUnitPrice { get; set; }
+    public decimal LineTotal { get; set; }
+    public decimal ExchangeRate { get; set; }
+    public decimal? ProductPrice { get; set; }
+    public string? ProductCurrencyCode { get; set; }
 }
 
 public class SalesInvoiceResponse
@@ -84,6 +101,7 @@ public class SalesInvoiceResponse
     // Exchange rate frozen on the invoice: 1 USD = this many AFN.
     public decimal ExchangeRate { get; set; }
     public DateTime ExchangeRateDate { get; set; }
+    public bool ExchangeRateIsManual { get; set; }
 
     // Historical amounts in both currencies.
     public decimal TotalAmountUsd { get; set; }

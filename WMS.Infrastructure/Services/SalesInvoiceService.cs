@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.EntityFrameworkCore;
 using WMS.Core.DTOs;
 using WMS.Core.Entities;
@@ -85,7 +85,9 @@ public class SalesInvoiceService : ISalesInvoiceService
             invoice.Items.Select(item => new PdfItem(
                 item.ProductName ?? string.Empty,
                 item.Quantity,
-                item.UnitPrice,
+                item.LineUnitPrice,
+                item.LineTotal,
+                item.LineCurrencyCode,
                 item.TotalPrice)).ToList())).ToPdf();
 
         return (invoice.InvoiceNumber, pdf);
@@ -97,11 +99,11 @@ public class SalesInvoiceService : ISalesInvoiceService
     {
         var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
 
-        var (customer, currency, exchangeRate, exchangeRateDate) =
-            await LoadHeaderAsync(
-                request.CustomerId,
-                request.CurrencyId,
-                invoiceDate);
+        var (customer, currency) = await LoadHeaderAsync(
+            request.CustomerId,
+            request.CurrencyId);
+        var (exchangeRate, exchangeRateDate, manualRate) =
+            await ResolveRateAsync(invoiceDate, request.ExchangeRate);
 
         var items = await BuildItemsAsync(
             request.Items,
@@ -109,10 +111,8 @@ public class SalesInvoiceService : ISalesInvoiceService
             exchangeRate);
 
         var totalAmount = items.Sum(i => i.TotalPrice);
-        var (totalAmountUsd, totalAmountAfn) = ConvertAmounts(
-            totalAmount,
-            currency.CurrencyCode,
-            exchangeRate);
+        var (totalAmountUsd, totalAmountAfn) = InvoiceLinePricing.SumTotals(
+            items.Select(i => (i.TotalPriceUsd, i.TotalPriceAfn)));
 
         var invoice = new SalesInvoice
         {
@@ -134,6 +134,7 @@ public class SalesInvoiceService : ISalesInvoiceService
             TotalAmount = totalAmount,
             ExchangeRate = exchangeRate,
             ExchangeRateDate = exchangeRateDate,
+            ExchangeRateIsManual = manualRate,
             TotalAmountUsd = totalAmountUsd,
             TotalAmountAfn = totalAmountAfn,
             PaidAmountUsd = 0,
@@ -168,11 +169,11 @@ public class SalesInvoiceService : ISalesInvoiceService
         var invoiceDate =
             (request.InvoiceDate ?? invoice.InvoiceDate).Date;
 
-        var (customer, currency, exchangeRate, exchangeRateDate) =
-            await LoadHeaderAsync(
-                request.CustomerId,
-                request.CurrencyId,
-                invoiceDate);
+        var (customer, currency) = await LoadHeaderAsync(
+            request.CustomerId,
+            request.CurrencyId);
+        var (exchangeRate, exchangeRateDate, manualRate) =
+            await ResolveRateAsync(invoiceDate, request.ExchangeRate);
 
         var items = await BuildItemsAsync(
             request.Items,
@@ -180,10 +181,8 @@ public class SalesInvoiceService : ISalesInvoiceService
             exchangeRate);
 
         var totalAmount = items.Sum(i => i.TotalPrice);
-        var (totalAmountUsd, totalAmountAfn) = ConvertAmounts(
-            totalAmount,
-            currency.CurrencyCode,
-            exchangeRate);
+        var (totalAmountUsd, totalAmountAfn) = InvoiceLinePricing.SumTotals(
+            items.Select(i => (i.TotalPriceUsd, i.TotalPriceAfn)));
 
         invoice.CustomerId = customer.CustomerId;
         invoice.Customer = customer;
@@ -197,6 +196,7 @@ public class SalesInvoiceService : ISalesInvoiceService
 
         invoice.ExchangeRate = exchangeRate;
         invoice.ExchangeRateDate = exchangeRateDate;
+        invoice.ExchangeRateIsManual = manualRate;
 
         // Replace the old invoice items.
         invoice.Items.Clear();
@@ -208,12 +208,9 @@ public class SalesInvoiceService : ISalesInvoiceService
         invoice.TotalAmountUsd = totalAmountUsd;
         invoice.TotalAmountAfn = totalAmountAfn;
 
-        var (paidUsd, paidAfn) = ConvertAmounts(
-            invoice.PaidAmount,
-            currency.CurrencyCode,
-            exchangeRate);
-        invoice.PaidAmountUsd = paidUsd;
-        invoice.PaidAmountAfn = paidAfn;
+        // Only drafts are edited, and drafts have no payments.
+        invoice.PaidAmountUsd = 0;
+        invoice.PaidAmountAfn = 0;
 
         invoice.UpdatedAt = DateTime.UtcNow;
 
@@ -352,10 +349,9 @@ public class SalesInvoiceService : ISalesInvoiceService
     // ---------------------------------------------------------------
 
     // Load customer and currency.
-    private async Task<(Customer Customer, Currency Currency, decimal ExchangeRate, DateTime ExchangeRateDate)> LoadHeaderAsync(
+    private async Task<(Customer Customer, Currency Currency)> LoadHeaderAsync(
         Guid customerId,
-        Guid currencyId,
-        DateTime invoiceDate)
+        Guid currencyId)
     {
         var customer = await _customerRepository.GetByIdAsync(customerId);
 
@@ -375,27 +371,47 @@ public class SalesInvoiceService : ISalesInvoiceService
             throw new ArgumentException(
                 "Sales invoices support only USD or AFN currency.");
 
-        var usdRate = await _exchangeRateRepository
+        return (customer, currency);
+    }
+
+    // The invoice's rate: the user's own rate when given, otherwise the
+    // exchange-rate table's latest rate on or before the invoice date.
+    private async Task<(decimal Rate, DateTime RateDate, bool Manual)> ResolveRateAsync(
+        DateTime invoiceDate,
+        decimal? requestedRate)
+    {
+        var tableRate = await _exchangeRateRepository
             .GetUsdRateForDateAsync(invoiceDate);
 
-        if (usdRate == null)
+        if (requestedRate is > 0)
+        {
+            var rate = Math.Round(requestedRate.Value, 6, MidpointRounding.AwayFromZero);
+            return tableRate != null && tableRate.Rate == rate
+                ? (tableRate.Rate, tableRate.EffectiveDate, false)
+                : (rate, invoiceDate, true);
+        }
+
+        if (tableRate == null)
             throw new ArgumentException(
                 $"No USD exchange rate is available for {invoiceDate:yyyy-MM-dd}. " +
                 "Add an exchange-rate record before creating the invoice.");
 
-        return (
-            customer,
-            currency,
-            usdRate.Rate,
-            usdRate.EffectiveDate);
+        return (tableRate.Rate, tableRate.EffectiveDate, false);
     }
 
-    // Build invoice items.
+    private static string? ProductCurrency(Product product)
+    {
+        var code = product.Currency?.CurrencyCode.Trim().ToUpperInvariant();
+        return code is "USD" or "AFN" ? code : null;
+    }
+
+    // Build invoice items. Each line keeps its own currency and price.
     private async Task<List<SalesInvoiceItem>> BuildItemsAsync(
         List<SalesInvoiceItemRequest> lines,
         string invoiceCurrencyCode,
         decimal exchangeRate)
     {
+        var invoiceCode = InvoiceLinePricing.NormalizeCurrency(invoiceCurrencyCode);
         var items = new List<SalesInvoiceItem>();
 
         foreach (var line in lines)
@@ -407,40 +423,35 @@ public class SalesInvoiceService : ISalesInvoiceService
                 throw new ArgumentException(
                     $"Product {line.ProductId} does not exist or is inactive.");
 
+            var productCode = ProductCurrency(product);
+            string lineCode;
             decimal unitPrice;
 
-            if (line.UnitPrice.HasValue)
+            if (line.CurrencyCode != null)
             {
-                unitPrice = line.UnitPrice.Value;
+                lineCode = InvoiceLinePricing.NormalizeCurrency(line.CurrencyCode);
+                unitPrice = line.UnitPrice
+                    ?? (productCode != null
+                        ? InvoiceLinePricing.ConvertPrice(
+                            product.SellingPrice, productCode, lineCode, exchangeRate)
+                        : throw new ArgumentException(
+                            $"Please enter the unit price for '{product.ProductName}'."));
             }
-            else if (string.Equals(
-                product.Currency?.CurrencyCode,
-                invoiceCurrencyCode,
-                StringComparison.OrdinalIgnoreCase))
+            else if (line.UnitPrice.HasValue)
             {
-                unitPrice = product.SellingPrice;
+                // Older clients send the price in the invoice currency.
+                lineCode = invoiceCode;
+                unitPrice = line.UnitPrice.Value;
             }
             else
             {
-                throw new ArgumentException(
-                    $"Product '{product.ProductName}' is priced in another currency. " +
-                    "Please enter the unit price.");
+                lineCode = productCode ?? throw new ArgumentException(
+                    $"Please enter the unit price for '{product.ProductName}'.");
+                unitPrice = product.SellingPrice;
             }
 
-            var totalPrice = Math.Round(
-                line.Quantity * unitPrice,
-                2,
-                MidpointRounding.AwayFromZero);
-
-            var (unitPriceUsd, unitPriceAfn) = ConvertAmounts(
-                unitPrice,
-                invoiceCurrencyCode,
-                exchangeRate);
-
-            var (totalPriceUsd, totalPriceAfn) = ConvertAmounts(
-                totalPrice,
-                invoiceCurrencyCode,
-                exchangeRate);
+            var priced = InvoiceLinePricing.Price(
+                line.Quantity, unitPrice, lineCode, invoiceCode, exchangeRate);
 
             items.Add(new SalesInvoiceItem
             {
@@ -448,13 +459,20 @@ public class SalesInvoiceService : ISalesInvoiceService
                 Product = product,
 
                 Quantity = line.Quantity,
-                UnitPrice = unitPrice,
-                TotalPrice = totalPrice,
+                UnitPrice = priced.UnitPrice,
+                TotalPrice = priced.TotalPrice,
 
-                UnitPriceUsd = unitPriceUsd,
-                UnitPriceAfn = unitPriceAfn,
-                TotalPriceUsd = totalPriceUsd,
-                TotalPriceAfn = totalPriceAfn
+                UnitPriceUsd = priced.UnitPriceUsd,
+                UnitPriceAfn = priced.UnitPriceAfn,
+                TotalPriceUsd = priced.TotalPriceUsd,
+                TotalPriceAfn = priced.TotalPriceAfn,
+
+                LineCurrencyCode = priced.LineCurrencyCode,
+                LineUnitPrice = priced.LineUnitPrice,
+                LineTotal = priced.LineTotal,
+                ExchangeRate = exchangeRate,
+                ProductPrice = product.SellingPrice,
+                ProductCurrencyCode = productCode
             });
         }
 
@@ -512,12 +530,8 @@ public class SalesInvoiceService : ISalesInvoiceService
                     s.ExchangeRate);
         }
 
-        var (remainingUsd, remainingAfn) = s.ExchangeRate > 0
-            ? ConvertAmounts(
-                remainingAmount,
-                s.Currency?.CurrencyCode ?? string.Empty,
-                s.ExchangeRate)
-            : (0m, 0m);
+        var (remainingUsd, remainingAfn) = InvoiceLinePricing.Remaining(
+            totalUsd, totalAfn, paidUsd, paidAfn);
 
         return new SalesInvoiceResponse
         {
@@ -540,6 +554,7 @@ public class SalesInvoiceService : ISalesInvoiceService
 
             ExchangeRate = s.ExchangeRate,
             ExchangeRateDate = s.ExchangeRateDate,
+            ExchangeRateIsManual = s.ExchangeRateIsManual,
 
             TotalAmountUsd = totalUsd,
             TotalAmountAfn = totalAfn,
@@ -568,7 +583,21 @@ public class SalesInvoiceService : ISalesInvoiceService
                 UnitPriceUsd = i.UnitPriceUsd,
                 UnitPriceAfn = i.UnitPriceAfn,
                 TotalPriceUsd = i.TotalPriceUsd,
-                TotalPriceAfn = i.TotalPriceAfn
+                TotalPriceAfn = i.TotalPriceAfn,
+
+                // Lines saved before line currencies were in the invoice currency.
+                LineCurrencyCode = string.IsNullOrEmpty(i.LineCurrencyCode)
+                    ? s.Currency?.CurrencyCode ?? string.Empty
+                    : i.LineCurrencyCode,
+                LineUnitPrice = string.IsNullOrEmpty(i.LineCurrencyCode)
+                    ? i.UnitPrice
+                    : i.LineUnitPrice,
+                LineTotal = string.IsNullOrEmpty(i.LineCurrencyCode)
+                    ? i.TotalPrice
+                    : i.LineTotal,
+                ExchangeRate = i.ExchangeRate > 0 ? i.ExchangeRate : s.ExchangeRate,
+                ProductPrice = i.ProductPrice,
+                ProductCurrencyCode = i.ProductCurrencyCode
             }).ToList()
         };
     }

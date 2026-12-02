@@ -94,7 +94,9 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             invoice.Items.Select(item => new PdfItem(
                 item.ProductName ?? string.Empty,
                 item.Quantity,
-                item.UnitPrice,
+                item.LineUnitPrice,
+                item.LineTotal,
+                item.LineCurrencyCode,
                 item.TotalPrice)).ToList())).ToPdf();
 
         return (invoice.InvoiceNumber, pdf);
@@ -105,7 +107,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         var invoice = await _invoiceRepository.GetByIdAsync(id);
 
         return invoice?.Items
-            .Select(ToItemResponse)
+            .Select(item => ToItemResponse(item, invoice))
             .ToList();
     }
 
@@ -115,20 +117,19 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         ValidateItems(request.Items);
 
         var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
-        var (supplier, currency, rate, rateDate) = await LoadHeaderAsync(
+        var (supplier, currency) = await LoadHeaderAsync(
             request.SupplierId,
-            request.CurrencyId,
-            invoiceDate);
+            request.CurrencyId);
+        var (rate, rateDate, manualRate) =
+            await ResolveRateAsync(invoiceDate, request.ExchangeRate);
 
         var items = await BuildItemsAsync(
             request.Items,
             currency.CurrencyCode,
             rate);
         var subtotal = items.Sum(item => item.TotalPrice);
-        var (totalUsd, totalAfn) = ConvertAmount(
-            subtotal,
-            currency.CurrencyCode,
-            rate);
+        var (totalUsd, totalAfn) = InvoiceLinePricing.SumTotals(
+            items.Select(item => (item.TotalPriceUsd, item.TotalPriceAfn)));
 
         var invoice = new PurchaseInvoice
         {
@@ -144,6 +145,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             PaidAmount = 0,
             ExchangeRate = rate,
             ExchangeRateDate = rateDate,
+            ExchangeRateIsManual = manualRate,
             TotalAmountUsd = totalUsd,
             TotalAmountAfn = totalAfn,
             PaidAmountUsd = 0,
@@ -177,20 +179,19 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         ValidateItems(request.Items);
 
         var invoiceDate = (request.InvoiceDate ?? invoice.InvoiceDate).Date;
-        var (supplier, currency, rate, rateDate) = await LoadHeaderAsync(
+        var (supplier, currency) = await LoadHeaderAsync(
             request.SupplierId,
-            request.CurrencyId,
-            invoiceDate);
+            request.CurrencyId);
+        var (rate, rateDate, manualRate) =
+            await ResolveRateAsync(invoiceDate, request.ExchangeRate);
 
         var items = await BuildItemsAsync(
             request.Items,
             currency.CurrencyCode,
             rate);
         var subtotal = items.Sum(item => item.TotalPrice);
-        var (totalUsd, totalAfn) = ConvertAmount(
-            subtotal,
-            currency.CurrencyCode,
-            rate);
+        var (totalUsd, totalAfn) = InvoiceLinePricing.SumTotals(
+            items.Select(item => (item.TotalPriceUsd, item.TotalPriceAfn)));
 
         invoice.SupplierId = supplier.SupplierId;
         invoice.Supplier = supplier;
@@ -201,11 +202,13 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         invoice.TotalAmount = subtotal;
         invoice.ExchangeRate = rate;
         invoice.ExchangeRateDate = rateDate;
+        invoice.ExchangeRateIsManual = manualRate;
         invoice.TotalAmountUsd = totalUsd;
         invoice.TotalAmountAfn = totalAfn;
         invoice.Notes = request.Notes?.Trim();
         invoice.UpdatedAt = DateTime.UtcNow;
 
+        _invoiceRepository.RemoveItems(invoice.Items.ToList());
         invoice.Items.Clear();
         foreach (var item in items)
             invoice.Items.Add(item);
@@ -336,10 +339,9 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         return ToResponse(invoice);
     }
 
-    private async Task<(Supplier Supplier, Currency Currency, decimal Rate, DateTime RateDate)> LoadHeaderAsync(
+    private async Task<(Supplier Supplier, Currency Currency)> LoadHeaderAsync(
         Guid supplierId,
-        Guid currencyId,
-        DateTime invoiceDate)
+        Guid currencyId)
     {
         var supplier = await _supplierRepository.GetByIdAsync(supplierId);
 
@@ -359,14 +361,38 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             throw new ArgumentException(
                 "Purchase invoices support only USD or AFN currency.");
 
-        var exchangeRate = await _exchangeRateRepository
+        return (supplier, currency);
+    }
+
+    // The invoice's rate: the user's own rate when given, otherwise the
+    // exchange-rate table's latest rate on or before the invoice date.
+    private async Task<(decimal Rate, DateTime RateDate, bool Manual)> ResolveRateAsync(
+        DateTime invoiceDate,
+        decimal? requestedRate)
+    {
+        var tableRate = await _exchangeRateRepository
             .GetUsdRateForDateAsync(invoiceDate);
 
-        if (exchangeRate == null)
-            throw new ArgumentException(
-                $"No USD exchange rate is available for {invoiceDate:yyyy-MM-dd}.");
+        if (requestedRate is > 0)
+        {
+            var rate = Math.Round(requestedRate.Value, 6, MidpointRounding.AwayFromZero);
+            return tableRate != null && tableRate.Rate == rate
+                ? (tableRate.Rate, tableRate.EffectiveDate, false)
+                : (rate, invoiceDate, true);
+        }
 
-        return (supplier, currency, exchangeRate.Rate, exchangeRate.EffectiveDate);
+        if (tableRate == null)
+            throw new ArgumentException(
+                $"No USD exchange rate is available for {invoiceDate:yyyy-MM-dd}. " +
+                "Add an exchange-rate record before creating the invoice.");
+
+        return (tableRate.Rate, tableRate.EffectiveDate, false);
+    }
+
+    private static string? ProductCurrency(Product product)
+    {
+        var code = product.Currency?.CurrencyCode.Trim().ToUpperInvariant();
+        return code is "USD" or "AFN" ? code : null;
     }
 
     private async Task<List<PurchaseInvoiceItem>> BuildItemsAsync(
@@ -388,32 +414,32 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
                 throw new ArgumentException(
                     $"Product '{product.ProductName}' is inactive.");
 
-            var totalPrice = Math.Round(
-                request.Quantity * request.UnitPrice,
-                2,
-                MidpointRounding.AwayFromZero);
-
-            var (unitUsd, unitAfn) = ConvertAmount(
+            // Without a currency, the price is in the invoice currency, as
+            // older clients send it.
+            var priced = InvoiceLinePricing.Price(
+                request.Quantity,
                 request.UnitPrice,
-                invoiceCurrencyCode,
-                exchangeRate);
-            var (totalUsd, totalAfn) = ConvertAmount(
-                totalPrice,
+                request.CurrencyCode ?? invoiceCurrencyCode,
                 invoiceCurrencyCode,
                 exchangeRate);
 
             items.Add(new PurchaseInvoiceItem
             {
-                PurchaseInvoiceItemId = Guid.NewGuid(),
                 ProductId = product.ProductId,
                 Product = product,
                 Quantity = request.Quantity,
-                UnitPrice = request.UnitPrice,
-                TotalPrice = totalPrice,
-                UnitPriceUsd = unitUsd,
-                UnitPriceAfn = unitAfn,
-                TotalPriceUsd = totalUsd,
-                TotalPriceAfn = totalAfn
+                UnitPrice = priced.UnitPrice,
+                TotalPrice = priced.TotalPrice,
+                UnitPriceUsd = priced.UnitPriceUsd,
+                UnitPriceAfn = priced.UnitPriceAfn,
+                TotalPriceUsd = priced.TotalPriceUsd,
+                TotalPriceAfn = priced.TotalPriceAfn,
+                LineCurrencyCode = priced.LineCurrencyCode,
+                LineUnitPrice = priced.LineUnitPrice,
+                LineTotal = priced.LineTotal,
+                ExchangeRate = exchangeRate,
+                ProductPrice = product.PurchasePrice,
+                ProductCurrencyCode = ProductCurrency(product)
             });
         }
 
@@ -470,10 +496,11 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
 
     private static PurchaseInvoiceResponse ToResponse(PurchaseInvoice invoice)
     {
-        var (remainingUsd, remainingAfn) = ConvertAmount(
-            invoice.RemainingAmount,
-            invoice.Currency?.CurrencyCode ?? string.Empty,
-            invoice.ExchangeRate);
+        var (remainingUsd, remainingAfn) = InvoiceLinePricing.Remaining(
+            invoice.TotalAmountUsd,
+            invoice.TotalAmountAfn,
+            invoice.PaidAmountUsd,
+            invoice.PaidAmountAfn);
 
         return new PurchaseInvoiceResponse
         {
@@ -492,6 +519,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             RemainingAmount = invoice.RemainingAmount,
             ExchangeRate = invoice.ExchangeRate,
             ExchangeRateDate = invoice.ExchangeRateDate,
+            ExchangeRateIsManual = invoice.ExchangeRateIsManual,
             TotalAmountUsd = invoice.TotalAmountUsd,
             TotalAmountAfn = invoice.TotalAmountAfn,
             PaidAmountUsd = invoice.PaidAmountUsd,
@@ -503,13 +531,17 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             Notes = invoice.Notes,
             CreatedAt = invoice.CreatedAt,
             UpdatedAt = invoice.UpdatedAt,
-            Items = invoice.Items.Select(ToItemResponse).ToList()
+            Items = invoice.Items.Select(item => ToItemResponse(item, invoice)).ToList()
         };
     }
 
     private static PurchaseInvoiceItemResponse ToItemResponse(
-        PurchaseInvoiceItem item)
+        PurchaseInvoiceItem item,
+        PurchaseInvoice invoice)
     {
+        // Lines saved before line currencies were in the invoice currency.
+        var legacy = string.IsNullOrEmpty(item.LineCurrencyCode);
+
         return new PurchaseInvoiceItemResponse
         {
             PurchaseInvoiceItemId = item.PurchaseInvoiceItemId,
@@ -521,7 +553,15 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             UnitPriceUsd = item.UnitPriceUsd,
             UnitPriceAfn = item.UnitPriceAfn,
             TotalPriceUsd = item.TotalPriceUsd,
-            TotalPriceAfn = item.TotalPriceAfn
+            TotalPriceAfn = item.TotalPriceAfn,
+            LineCurrencyCode = legacy
+                ? invoice.Currency?.CurrencyCode ?? string.Empty
+                : item.LineCurrencyCode,
+            LineUnitPrice = legacy ? item.UnitPrice : item.LineUnitPrice,
+            LineTotal = legacy ? item.TotalPrice : item.LineTotal,
+            ExchangeRate = item.ExchangeRate > 0 ? item.ExchangeRate : invoice.ExchangeRate,
+            ProductPrice = item.ProductPrice,
+            ProductCurrencyCode = item.ProductCurrencyCode
         };
     }
 }

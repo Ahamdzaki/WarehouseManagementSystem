@@ -6,11 +6,14 @@ public sealed record PdfParty(
     string? Phone,
     string? Address);
 
+// A line in its own currency, with its total in the invoice currency.
 public sealed record PdfItem(
     string ProductName,
     decimal Quantity,
     decimal UnitPrice,
-    decimal TotalPrice);
+    decimal TotalPrice,
+    string Currency,
+    decimal InvoiceTotal);
 
 // One totals row, with the amounts stored on the document.
 public sealed record PdfTotal(

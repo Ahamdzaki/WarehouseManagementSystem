@@ -17,5 +17,8 @@ public interface IPurchaseInvoiceRepository
 
     Task AddAsync(PurchaseInvoice invoice);
 
+    // Lines are not deleted with their invoice, so replaced lines are removed here.
+    void RemoveItems(IEnumerable<PurchaseInvoiceItem> items);
+
     Task SaveChangesAsync();
 }

@@ -86,6 +86,11 @@ public class PurchaseInvoiceRepository : IPurchaseInvoiceRepository
         await _context.PurchaseInvoices.AddAsync(invoice);
     }
 
+    public void RemoveItems(IEnumerable<PurchaseInvoiceItem> items)
+    {
+        _context.PurchaseInvoiceItems.RemoveRange(items);
+    }
+
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();

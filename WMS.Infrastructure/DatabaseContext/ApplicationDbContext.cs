@@ -221,6 +221,22 @@ public class ApplicationDbContext
             .Property(i => i.TotalPriceAfn)
             .HasPrecision(18, 2);
 
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.LineUnitPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.LineTotal)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<SalesInvoiceItem>()
+            .Property(i => i.ProductPrice)
+            .HasPrecision(18, 2);
+
         modelBuilder.Entity<Employee>()
             .Property(e => e.MonthlySalary)
             .HasPrecision(18, 2);
@@ -323,6 +339,22 @@ public class ApplicationDbContext
 
         modelBuilder.Entity<PurchaseInvoiceItem>()
             .Property(i => i.TotalPriceAfn)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.LineUnitPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.LineTotal)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.ExchangeRate)
+            .HasPrecision(18, 6);
+
+        modelBuilder.Entity<PurchaseInvoiceItem>()
+            .Property(i => i.ProductPrice)
             .HasPrecision(18, 2);
 
         modelBuilder.Entity<EmployeeSalary>()

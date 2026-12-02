@@ -29,6 +29,9 @@ public class SalesInvoice
     public decimal ExchangeRate { get; set; }
 
     public DateTime ExchangeRateDate { get; set; }
+    // True when the user entered this invoice's rate instead of the
+    // exchange-rate table's rate for the invoice date.
+    public bool ExchangeRateIsManual { get; set; }
 
     // Converted totals frozen when the invoice is created or updated.
     public decimal TotalAmountUsd { get; set; }

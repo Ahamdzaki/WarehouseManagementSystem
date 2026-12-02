@@ -113,11 +113,14 @@ public class SupplierPaymentService : ISupplierPaymentService
             paymentCurrencyCode,
             exchangeRate.Rate);
 
-        var amountInInvoiceCurrency = invoiceCurrencyCode == "USD"
-            ? amountUsd
-            : amountAfn;
-
         var remaining = invoice.RemainingAmount;
+
+        var amountInInvoiceCurrency = InvoiceLinePricing.SettleAgainstRemaining(
+            invoiceCurrencyCode == "USD" ? amountUsd : amountAfn,
+            remaining,
+            paymentCurrencyCode,
+            invoiceCurrencyCode,
+            exchangeRate.Rate);
 
         if (amountInInvoiceCurrency <= 0)
             throw new ArgumentException(
@@ -156,10 +159,15 @@ public class SupplierPaymentService : ISupplierPaymentService
             2,
             MidpointRounding.AwayFromZero);
 
-        var (paidUsd, paidAfn) = ConvertToUsdAndAfn(
+        var (paidUsd, paidAfn) = InvoiceLinePricing.AddPayment(
+            invoice.PaidAmountUsd,
+            invoice.PaidAmountAfn,
+            amountUsd,
+            amountAfn,
             invoice.PaidAmount,
-            invoiceCurrencyCode,
-            invoice.ExchangeRate);
+            invoice.TotalAmount,
+            invoice.TotalAmountUsd,
+            invoice.TotalAmountAfn);
         invoice.PaidAmountUsd = paidUsd;
         invoice.PaidAmountAfn = paidAfn;
         invoice.PaymentStatus = CalculatePaymentStatus(
