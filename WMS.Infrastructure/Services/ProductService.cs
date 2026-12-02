@@ -70,7 +70,9 @@ public class ProductService : IProductService
             PurchasePrice = request.PurchasePrice,
             SellingPrice = request.SellingPrice,
 
-            QuantityInStock = request.OpeningStock,
+            // Starts empty: the opening stock movement below adds the stock,
+            // so it is counted once and its history reads 0 -> opening stock.
+            QuantityInStock = 0,
 
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
