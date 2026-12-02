@@ -4,6 +4,8 @@ using WMS.Core.DTOs;
 using WMS.Core.Enums;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Services;
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
 
 namespace WMS.WebAPI.Controllers;
 
@@ -11,8 +13,6 @@ namespace WMS.WebAPI.Controllers;
 [Route("api/[controller]")]
 public class PurchaseInvoicesController : ControllerBase
 {
-    private const string PdfContentType = "application/pdf";
-
     private readonly IPurchaseInvoiceService _invoiceService;
 
     public PurchaseInvoicesController(IPurchaseInvoiceService invoiceService)
@@ -57,13 +57,11 @@ public class PurchaseInvoicesController : ControllerBase
         if (download == null)
             return NotFound();
 
-        var safeNumber = new string(download.Value.InvoiceNumber
-            .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_')
-            .ToArray());
-        return File(
+        return this.PdfFile(
             download.Value.Content,
-            PdfContentType,
-            $"purchase-invoice-{safeNumber}.pdf");
+            PdfLabels.PurchaseInvoice,
+            "purchase-invoice",
+            download.Value.InvoiceNumber);
     }
 
     [HttpGet("{id:guid}/items")]

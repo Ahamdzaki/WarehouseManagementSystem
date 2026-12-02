@@ -13,9 +13,13 @@ using WMS.Infrastructure.DatabaseContext;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 using WMS.Infrastructure.Repositories;
+using WMS.Infrastructure.Pdf;
 using WMS.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Register the Persian font used by every PDF document.
+PersianPdfFonts.Register();
 
 // Register controllers.
 builder.Services.AddControllers();
@@ -42,7 +46,9 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
         policy.WithOrigins(allowedFrontendOrigins);
     }
 
-    policy.AllowAnyHeader().AllowAnyMethod();
+    policy.AllowAnyHeader().AllowAnyMethod()
+        // Lets the frontend read the file name of a download.
+        .WithExposedHeaders("Content-Disposition");
 }));
 
 // Register EF Core and connect to SQL Server.
@@ -165,6 +171,12 @@ builder.Services.AddOpenApi();
 // Register Swagger with JWT authentication.
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = $"{PdfLabels.CompanyName} - {PdfLabels.SystemName}",
+        Version = "v1"
+    });
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -257,7 +269,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options => options.DocumentTitle = PdfLabels.CompanyName);
 }
 
 // Redirect HTTP requests to HTTPS.

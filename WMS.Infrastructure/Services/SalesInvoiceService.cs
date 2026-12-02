@@ -7,6 +7,7 @@ using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 using WMS.Core.Utilities;
+using WMS.Infrastructure.Pdf;
 
 namespace WMS.Infrastructure.Services;
 
@@ -60,22 +61,20 @@ public class SalesInvoiceService : ISalesInvoiceService
         if (invoice == null)
             return null;
 
-        var pdf = InvoicePdfGenerator.Create(new InvoicePdfDocument(
-            "Sales Invoice",
+        var pdf = new InvoiceDocument(new InvoicePdfData(
+            PdfLabels.SalesInvoice,
             invoice.InvoiceNumber,
             invoice.InvoiceDate,
-            "Customer",
-            invoice.CustomerName ?? string.Empty,
-            invoice.CustomerPhoneNumber,
-            invoice.CustomerAddress,
+            new PdfParty(
+                PdfLabels.Customer,
+                invoice.CustomerName ?? string.Empty,
+                invoice.CustomerPhoneNumber,
+                invoice.CustomerAddress),
             invoice.CurrencyCode ?? string.Empty,
-            invoice.TotalAmount,
-            invoice.PaidAmount,
-            invoice.RemainingAmount,
-            invoice.Status,
-            invoice.PaymentStatus,
             invoice.ExchangeRate,
             invoice.ExchangeRateDate,
+            invoice.Status,
+            invoice.PaymentStatus,
             invoice.TotalAmountUsd,
             invoice.TotalAmountAfn,
             invoice.PaidAmountUsd,
@@ -83,11 +82,11 @@ public class SalesInvoiceService : ISalesInvoiceService
             invoice.RemainingAmountUsd,
             invoice.RemainingAmountAfn,
             invoice.Notes,
-            invoice.Items.Select(item => new InvoicePdfLine(
+            invoice.Items.Select(item => new PdfItem(
                 item.ProductName ?? string.Empty,
                 item.Quantity,
                 item.UnitPrice,
-                item.TotalPrice)).ToList()));
+                item.TotalPrice)).ToList())).ToPdf();
 
         return (invoice.InvoiceNumber, pdf);
     }

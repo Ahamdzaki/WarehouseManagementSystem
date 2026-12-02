@@ -7,6 +7,7 @@ using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 using WMS.Core.Utilities;
+using WMS.Infrastructure.Pdf;
 
 namespace WMS.Infrastructure.Services;
 
@@ -69,22 +70,20 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         if (invoice == null)
             return null;
 
-        var pdf = InvoicePdfGenerator.Create(new InvoicePdfDocument(
-            "Purchase Invoice",
+        var pdf = new InvoiceDocument(new InvoicePdfData(
+            PdfLabels.PurchaseInvoice,
             invoice.InvoiceNumber,
             invoice.InvoiceDate,
-            "Supplier",
-            invoice.SupplierName ?? string.Empty,
-            invoice.SupplierPhoneNumber,
-            invoice.SupplierAddress,
+            new PdfParty(
+                PdfLabels.Supplier,
+                invoice.SupplierName ?? string.Empty,
+                invoice.SupplierPhoneNumber,
+                invoice.SupplierAddress),
             invoice.CurrencyCode ?? string.Empty,
-            invoice.TotalAmount,
-            invoice.PaidAmount,
-            invoice.RemainingAmount,
-            invoice.Status,
-            invoice.PaymentStatus,
             invoice.ExchangeRate,
             invoice.ExchangeRateDate,
+            invoice.Status,
+            invoice.PaymentStatus,
             invoice.TotalAmountUsd,
             invoice.TotalAmountAfn,
             invoice.PaidAmountUsd,
@@ -92,11 +91,11 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
             invoice.RemainingAmountUsd,
             invoice.RemainingAmountAfn,
             invoice.Notes,
-            invoice.Items.Select(item => new InvoicePdfLine(
+            invoice.Items.Select(item => new PdfItem(
                 item.ProductName ?? string.Empty,
                 item.Quantity,
                 item.UnitPrice,
-                item.TotalPrice)).ToList()));
+                item.TotalPrice)).ToList())).ToPdf();
 
         return (invoice.InvoiceNumber, pdf);
     }
