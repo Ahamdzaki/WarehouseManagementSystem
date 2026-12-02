@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
+
 namespace WMS.WebAPI.Controllers;
 
 [Route("api/[controller]")]
@@ -16,9 +19,6 @@ public class SuppliersController : ControllerBase
     {
         _supplierService = supplierService;
     }
-
-    private const string ExcelContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     // GET: api/Suppliers
     [HttpGet]
@@ -93,7 +93,7 @@ public class SuppliersController : ControllerBase
         try
         {
             var file = await _supplierService.ExportSelectedAsync(request.SupplierIds);
-            return File(file, ExcelContentType, CreateFileName("selected"));
+            return ExcelFile(file, "selected");
         }
         catch (ArgumentException ex)
         {
@@ -109,7 +109,7 @@ public class SuppliersController : ControllerBase
         try
         {
             var file = await _supplierService.ExportCurrentPageAsync(query);
-            return File(file, ExcelContentType, CreateFileName("page"));
+            return ExcelFile(file, "page");
         }
         catch (ArgumentException ex)
         {
@@ -125,7 +125,7 @@ public class SuppliersController : ControllerBase
         try
         {
             var file = await _supplierService.ExportAllAsync(query);
-            return File(file, ExcelContentType, CreateFileName("all"));
+            return ExcelFile(file, "all");
         }
         catch (ArgumentException ex)
         {
@@ -133,8 +133,6 @@ public class SuppliersController : ControllerBase
         }
     }
 
-    private static string CreateFileName(string exportType)
-    {
-        return $"suppliers-{exportType}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
-    }
+    private IActionResult ExcelFile(byte[] file, string exportType) =>
+        this.ExcelFile(file, PdfLabels.SuppliersSheet, $"suppliers-{exportType}");
 }

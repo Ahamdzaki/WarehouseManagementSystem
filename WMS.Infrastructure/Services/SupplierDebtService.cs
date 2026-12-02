@@ -3,6 +3,8 @@ using WMS.Core.Enums;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class SupplierDebtService : ISupplierDebtService
@@ -22,30 +24,7 @@ public class SupplierDebtService : ISupplierDebtService
     public async Task<byte[]> ExportAsync()
     {
         var summaries = await GetAllAsync();
-        var headers = new[]
-        {
-            "SupplierName", "ConfirmedInvoiceCount", "TotalInvoiceAmountUsd",
-            "TotalInvoiceAmountAfn", "TotalPaidAmountUsd", "TotalPaidAmountAfn",
-            "TotalRemainingDebtUsd", "TotalRemainingDebtAfn", "UnpaidInvoiceCount",
-            "PartiallyPaidInvoiceCount", "FullyPaidInvoiceCount"
-        };
-        var rows = summaries.Select(summary => (IReadOnlyList<object?>)[
-            summary.SupplierName,
-            summary.ConfirmedInvoiceCount,
-            summary.TotalInvoiceAmountUsd,
-            summary.TotalInvoiceAmountAfn,
-            summary.TotalPaidAmountUsd,
-            summary.TotalPaidAmountAfn,
-            summary.TotalRemainingDebtUsd,
-            summary.TotalRemainingDebtAfn,
-            summary.UnpaidInvoiceCount,
-            summary.PartiallyPaidInvoiceCount,
-            summary.FullyPaidInvoiceCount
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Supplier Debts", headers, rows,
-            moneyColumns: [3, 4, 5, 6, 7, 8]);
+        return ExcelReports.SupplierDebts(summaries);
     }
 
     public async Task<SupplierDebtSummaryResponse?> GetBySupplierAsync(Guid supplierId)

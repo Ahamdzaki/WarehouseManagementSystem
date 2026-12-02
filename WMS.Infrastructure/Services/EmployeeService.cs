@@ -3,6 +3,8 @@ using WMS.Core.Entities;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class EmployeeService : IEmployeeService
@@ -241,23 +243,7 @@ public class EmployeeService : IEmployeeService
 
     private static byte[] CreateExcelFile(IReadOnlyCollection<EmployeeExportRow> employees)
     {
-        var headers = new[]
-        {
-            "EmployeeId", "EmployeeName", "PhoneNumber", "Position",
-            "IsActive", "CreatedByName", "CreatedAt"
-        };
-        var rows = employees.Select(employee => (IReadOnlyList<object?>)[
-            employee.EmployeeId,
-            employee.FullName,
-            employee.PhoneNumber,
-            employee.Position,
-            employee.IsActive ? "Active" : "Inactive",
-            employee.CreatedByName,
-            employee.CreatedAt
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Employees", headers, rows, dateColumns: [7]);
+        return ExcelReports.Employees(employees);
     }
 
     private static EmployeeResponse ToResponse(Employee employee)

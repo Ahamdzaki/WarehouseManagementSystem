@@ -4,15 +4,15 @@ using WMS.Core.DTOs;
 using WMS.Core.Enums;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
+
 namespace WMS.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 public class CustomerDebtsController : ControllerBase
 {
-    private const string ExcelContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     private readonly ICustomerDebtService _debtService;
 
     public CustomerDebtsController(ICustomerDebtService debtService)
@@ -39,10 +39,7 @@ public class CustomerDebtsController : ControllerBase
     public async Task<IActionResult> Export()
     {
         var file = await _debtService.ExportAsync();
-        return File(
-            file,
-            ExcelContentType,
-            $"customer-debts-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx");
+        return this.ExcelFile(file, PdfLabels.CustomerDebtsSheet, "customer-debts");
     }
 
     [HttpGet("{customerId:guid}/invoices")]

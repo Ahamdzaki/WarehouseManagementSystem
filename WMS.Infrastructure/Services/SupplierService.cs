@@ -4,6 +4,8 @@ using WMS.Core.Entities;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class SupplierService : ISupplierService
@@ -98,21 +100,7 @@ public class SupplierService : ISupplierService
 
     private static byte[] CreateExcelFile(IReadOnlyCollection<SupplierExportRow> suppliers)
     {
-        var headers = new[]
-        {
-            "SupplierId", "SupplierName", "PhoneNumber", "Address", "IsActive", "CreatedAt"
-        };
-        var rows = suppliers.Select(supplier => (IReadOnlyList<object?>)[
-            supplier.SupplierId,
-            supplier.SupplierName,
-            supplier.PhoneNumber,
-            supplier.Address,
-            supplier.IsActive ? "Active" : "Inactive",
-            supplier.CreatedAt
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Suppliers", headers, rows, dateColumns: [6]);
+        return ExcelReports.Suppliers(suppliers);
     }
 
     // Get supplier by ID.

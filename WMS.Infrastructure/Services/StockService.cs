@@ -7,6 +7,8 @@ using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class StockService : IStockService
@@ -189,23 +191,6 @@ public class StockService : IStockService
     public async Task<byte[]> ExportInventoryAsync()
     {
         var products = await _productRepository.GetInventoryExportRowsAsync();
-        var headers = new[]
-        {
-            "ProductName", "CategoryName", "UnitName", "QuantityInStock",
-            "PurchasePrice", "SellingPrice", "CurrencyCode", "IsActive"
-        };
-        var rows = products.Select(product => (IReadOnlyList<object?>)[
-            product.ProductName,
-            product.CategoryName,
-            product.UnitName,
-            product.QuantityInStock,
-            product.PurchasePrice,
-            product.SellingPrice,
-            product.CurrencyCode,
-            product.IsActive ? "Active" : "Inactive"
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Inventory", headers, rows, moneyColumns: [5, 6]);
+        return ExcelReports.Inventory(products);
     }
 }

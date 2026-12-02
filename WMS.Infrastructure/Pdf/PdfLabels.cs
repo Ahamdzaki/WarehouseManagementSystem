@@ -1,6 +1,6 @@
 namespace WMS.Infrastructure.Pdf;
 
-// Every Dari text used in printable documents.
+// Every Dari text used in printable documents and Excel exports.
 public static class PdfLabels
 {
     public const string CompanyName = "انیس سلیم";
@@ -48,6 +48,44 @@ public static class PdfLabels
     public const string Signature = "امضا";
     public const string Stamp = "مهر";
 
+    // Excel sheets
+    public const string CustomersSheet = "مشتریان";
+    public const string SuppliersSheet = "عرضه‌کنندگان";
+    public const string EmployeesSheet = "کارمندان";
+    public const string InventorySheet = "موجودی گدام";
+    public const string CustomerPaymentsSheet = "پرداخت‌های مشتریان";
+    public const string SupplierPaymentsSheet = "پرداخت‌های عرضه‌کنندگان";
+    public const string CustomerDebtsSheet = "طلب از مشتریان";
+    public const string SupplierDebtsSheet = "بدهی به عرضه‌کنندگان";
+
+    // Excel columns
+    public const string Id = "شناسه";
+    public const string Name = "نام";
+    public const string Position = "وظیفه";
+    public const string CreatedBy = "ثبت‌کننده";
+    public const string CreatedAt = "تاریخ ثبت";
+    public const string Category = "دسته‌بندی";
+    public const string InStock = "موجودی";
+    public const string PurchasePrice = "قیمت خرید";
+    public const string SellingPrice = "قیمت فروش";
+    public const string Currency = "ارز";
+    public const string ReferenceNumber = "شماره مرجع";
+    public const string PaymentCurrency = "ارز پرداخت";
+    public const string PaymentAmount = "مبلغ پرداخت";
+    public const string InvoiceCurrency = "ارز فاکتور";
+    public const string AmountInInvoiceCurrency = "مبلغ به ارز فاکتور";
+    public const string Amount = "مبلغ";
+    public const string ExchangeRateDate = "تاریخ نرخ تبادله";
+    public const string PaymentDate = "تاریخ پرداخت";
+    public const string PaymentMethod = "روش پرداخت";
+    public const string MovementType = "نوع حرکت";
+    public const string Salary = "معاش";
+    public const string Month = "ماه";
+    public const string ConfirmedInvoices = "فاکتورهای نهایی";
+    public const string UnpaidInvoices = "فاکتورهای پرداخت نشده";
+    public const string PartiallyPaidInvoices = "فاکتورهای قسمتی پرداخت شده";
+    public const string PaidInvoices = "فاکتورهای پرداخت شده";
+
     // Currencies
     public const string Usd = "دالر";
     public const string Afn = "افغانی";
@@ -64,6 +102,25 @@ public static class PdfLabels
             ["Unpaid"] = "پرداخت نشده",
             ["PartiallyPaid"] = "قسمتی پرداخت شده",
             ["Paid"] = Paid,
+
+            // Active state
+            ["Active"] = "فعال",
+            ["Inactive"] = "غیرفعال",
+
+            // Payment method
+            ["Cash"] = "نقد",
+            ["BankTransfer"] = "حوالهٔ بانکی",
+            ["Other"] = "دیگر",
+
+            // Stock movement type
+            ["OpeningStock"] = "موجودی آغازین",
+            ["StockIn"] = "ورود به گدام",
+            ["StockOut"] = "خروج از گدام",
+            ["Adjustment"] = "تعدیل",
+            ["Purchase"] = "خرید",
+            ["PurchaseCancelled"] = "لغو خرید",
+            ["Sale"] = "فروش",
+            ["SaleCancelled"] = "لغو فروش",
 
             // Currency
             ["USD"] = Usd,

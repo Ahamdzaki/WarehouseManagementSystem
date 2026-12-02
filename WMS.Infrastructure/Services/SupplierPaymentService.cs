@@ -7,6 +7,8 @@ using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 using WMS.Core.Utilities;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class SupplierPaymentService : ISupplierPaymentService
@@ -209,33 +211,7 @@ public class SupplierPaymentService : ISupplierPaymentService
         ValidateDateRange(fromDate, toDate);
         var payments = await _paymentRepository.GetForExportAsync(
             supplierId, purchaseInvoiceId, fromDate, toDate);
-        var headers = new[]
-        {
-            "PaymentReference", "InvoiceNumber", "SupplierName", "PaymentCurrency",
-            "PaymentAmount", "InvoiceCurrency", "AmountInInvoiceCurrency", "AmountUsd",
-            "AmountAfn", "ExchangeRate", "ExchangeRateDate", "PaymentDate",
-            "PaymentMethod", "Notes"
-        };
-        var rows = payments.Select(payment => (IReadOnlyList<object?>)[
-            payment.ReferenceNumber,
-            payment.InvoiceNumber,
-            payment.SupplierName,
-            payment.CurrencyCode,
-            payment.Amount,
-            payment.InvoiceCurrencyCode,
-            payment.AmountInInvoiceCurrency,
-            payment.AmountUsd,
-            payment.AmountAfn,
-            payment.ExchangeRate,
-            payment.ExchangeRateDate,
-            payment.PaymentDate,
-            payment.PaymentMethod,
-            payment.Notes
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Supplier Payments", headers, rows,
-            dateColumns: [11, 12], moneyColumns: [5, 7, 8, 9], rateColumns: [10]);
+        return ExcelReports.SupplierPayments(payments);
     }
 
     public async Task<SupplierPaymentResponse?> GetByIdAsync(Guid id)

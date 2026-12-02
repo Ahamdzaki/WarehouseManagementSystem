@@ -12,7 +12,6 @@ public static class PersianFormat
     private const char LeftToRightIsolate = '⁦';
     private const char PopIsolate = '⁩';
 
-    private static readonly PersianCalendar Calendar = new();
     private static readonly TimeSpan KabulOffset = new(4, 30, 0);
 
     public static string ToPersianDigits(string value) =>
@@ -38,10 +37,12 @@ public static class PersianFormat
         Localize(value, "#,0.######");
 
     // Business dates carry no time zone, so they are used as they are.
-    public static string ShamsiDate(DateTime date) =>
-        ToPersianDigits(string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Calendar.GetYear(date):0000}/{Calendar.GetMonth(date):00}/{Calendar.GetDayOfMonth(date):00}"));
+    public static string ShamsiDate(DateTime date)
+    {
+        var (year, month, day) = AfghanCalendar.FromGregorian(date);
+        return ToPersianDigits(string.Create(
+            CultureInfo.InvariantCulture, $"{year:0000}/{month:00}/{day:00}"));
+    }
 
     public static string ShamsiDateTime(DateTime date) =>
         $"{ShamsiDate(date)} {ToPersianDigits(date.ToString("HH:mm", CultureInfo.InvariantCulture))}";

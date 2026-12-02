@@ -4,15 +4,15 @@ using WMS.Core.DTOs;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
+
 namespace WMS.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 public class SupplierPaymentsController : ControllerBase
 {
-    private const string ExcelContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     private readonly ISupplierPaymentService _paymentService;
 
     public SupplierPaymentsController(ISupplierPaymentService paymentService)
@@ -99,10 +99,7 @@ public class SupplierPaymentsController : ControllerBase
         {
             var file = await _paymentService.ExportAsync(
                 supplierId, purchaseInvoiceId, fromDate, toDate);
-            return File(
-                file,
-                ExcelContentType,
-                $"supplier-payments-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx");
+            return this.ExcelFile(file, PdfLabels.SupplierPaymentsSheet, "supplier-payments");
         }
         catch (ArgumentException ex)
         {

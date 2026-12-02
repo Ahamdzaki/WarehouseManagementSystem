@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
+
 namespace WMS.WebAPI.Controllers;
 
 [Route("api/[controller]")]
@@ -11,9 +14,6 @@ namespace WMS.WebAPI.Controllers;
 [Authorize]
 public class CustomersController : ControllerBase
 {
-    private const string ExcelContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     private readonly ICustomerService _customerService;
 
     public CustomersController(ICustomerService customerService)
@@ -88,7 +88,7 @@ public class CustomersController : ControllerBase
         try
         {
             var file = await _customerService.ExportSelectedAsync(request.CustomerIds);
-            return File(file, ExcelContentType, CreateFileName("selected"));
+            return ExcelFile(file, "selected");
         }
         catch (ArgumentException ex)
         {
@@ -104,7 +104,7 @@ public class CustomersController : ControllerBase
         try
         {
             var file = await _customerService.ExportCurrentPageAsync(query);
-            return File(file, ExcelContentType, CreateFileName("page"));
+            return ExcelFile(file, "page");
         }
         catch (ArgumentException ex)
         {
@@ -120,7 +120,7 @@ public class CustomersController : ControllerBase
         try
         {
             var file = await _customerService.ExportAllAsync(query);
-            return File(file, ExcelContentType, CreateFileName("all"));
+            return ExcelFile(file, "all");
         }
         catch (ArgumentException ex)
         {
@@ -128,8 +128,6 @@ public class CustomersController : ControllerBase
         }
     }
 
-    private static string CreateFileName(string exportType)
-    {
-        return $"customers-{exportType}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
-    }
+    private IActionResult ExcelFile(byte[] file, string exportType) =>
+        this.ExcelFile(file, PdfLabels.CustomersSheet, $"customers-{exportType}");
 }

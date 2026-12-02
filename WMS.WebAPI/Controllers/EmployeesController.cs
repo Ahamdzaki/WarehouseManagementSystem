@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using WMS.Core.DTOs;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Pdf;
+using WMS.WebAPI.Helpers;
+
 namespace WMS.WebAPI.Controllers;
 
 [ApiController]
@@ -11,9 +14,6 @@ namespace WMS.WebAPI.Controllers;
 [Authorize]
 public class EmployeesController : ControllerBase
 {
-    private const string ExcelContentType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     private readonly IEmployeeService _employeeService;
 
     public EmployeesController(IEmployeeService employeeService)
@@ -95,7 +95,7 @@ public class EmployeesController : ControllerBase
         try
         {
             var file = await _employeeService.ExportSelectedAsync(request.EmployeeIds);
-            return File(file, ExcelContentType, CreateFileName("selected"));
+            return ExcelFile(file, "selected");
         }
         catch (ArgumentException ex)
         {
@@ -111,7 +111,7 @@ public class EmployeesController : ControllerBase
         try
         {
             var file = await _employeeService.ExportCurrentPageAsync(query);
-            return File(file, ExcelContentType, CreateFileName("page"));
+            return ExcelFile(file, "page");
         }
         catch (ArgumentException ex)
         {
@@ -127,7 +127,7 @@ public class EmployeesController : ControllerBase
         try
         {
             var file = await _employeeService.ExportAllAsync(query);
-            return File(file, ExcelContentType, CreateFileName("all"));
+            return ExcelFile(file, "all");
         }
         catch (ArgumentException ex)
         {
@@ -135,8 +135,6 @@ public class EmployeesController : ControllerBase
         }
     }
 
-    private static string CreateFileName(string exportType)
-    {
-        return $"employees-{exportType}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
-    }
+    private IActionResult ExcelFile(byte[] file, string exportType) =>
+        this.ExcelFile(file, PdfLabels.EmployeesSheet, $"employees-{exportType}");
 }

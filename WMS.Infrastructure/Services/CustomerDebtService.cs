@@ -3,6 +3,8 @@ using WMS.Core.Enums;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class CustomerDebtService : ICustomerDebtService
@@ -22,30 +24,7 @@ public class CustomerDebtService : ICustomerDebtService
     public async Task<byte[]> ExportAsync()
     {
         var summaries = await GetAllAsync();
-        var headers = new[]
-        {
-            "CustomerName", "ConfirmedInvoiceCount", "TotalInvoiceAmountUsd",
-            "TotalInvoiceAmountAfn", "TotalPaidAmountUsd", "TotalPaidAmountAfn",
-            "TotalRemainingDebtUsd", "TotalRemainingDebtAfn", "UnpaidInvoiceCount",
-            "PartiallyPaidInvoiceCount", "FullyPaidInvoiceCount"
-        };
-        var rows = summaries.Select(summary => (IReadOnlyList<object?>)[
-            summary.CustomerName,
-            summary.ConfirmedInvoiceCount,
-            summary.TotalInvoiceAmountUsd,
-            summary.TotalInvoiceAmountAfn,
-            summary.TotalPaidAmountUsd,
-            summary.TotalPaidAmountAfn,
-            summary.TotalRemainingDebtUsd,
-            summary.TotalRemainingDebtAfn,
-            summary.UnpaidInvoiceCount,
-            summary.PartiallyPaidInvoiceCount,
-            summary.FullyPaidInvoiceCount
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Customer Debts", headers, rows,
-            moneyColumns: [3, 4, 5, 6, 7, 8]);
+        return ExcelReports.CustomerDebts(summaries);
     }
 
     public Task<CustomerDebtSummaryResponse?> GetByCustomerAsync(Guid customerId)

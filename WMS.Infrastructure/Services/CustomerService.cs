@@ -3,6 +3,8 @@ using WMS.Core.Entities;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
 
+using WMS.Infrastructure.Excel;
+
 namespace WMS.Infrastructure.Services;
 
 public class CustomerService : ICustomerService
@@ -194,20 +196,7 @@ public class CustomerService : ICustomerService
 
     private static byte[] CreateExcelFile(IReadOnlyCollection<CustomerExportRow> customers)
     {
-        var headers = new[]
-        {
-            "CustomerName", "PhoneNumber", "IsActive", "CreatedByName", "CreatedAt"
-        };
-        var rows = customers.Select(customer => (IReadOnlyList<object?>)[
-            customer.CustomerName,
-            customer.PhoneNumber,
-            customer.IsActive ? "Active" : "Inactive",
-            customer.CreatedByName,
-            customer.CreatedAt
-        ]);
-
-        return ExcelExportBuilder.Create(
-            "Customers", headers, rows, dateColumns: [5]);
+        return ExcelReports.Customers(customers);
     }
 
     private static CustomerResponse ToResponse(Customer customer) => new()
