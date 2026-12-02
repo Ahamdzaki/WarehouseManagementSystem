@@ -140,8 +140,20 @@ database does not have yet, so it is safe to run again. After adding new
 migrations, regenerate it with:
 
 ```powershell
-dotnet ef migrations script --idempotent -o deploy/migrations.sql --project WMS.Infrastructure --startup-project WMS.WebAPI
+dotnet ef migrations script --idempotent --no-transactions -o deploy/migrations.sql --project WMS.Infrastructure --startup-project WMS.WebAPI
 ```
+
+Then put these three lines back at the very top of the file:
+
+```sql
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+```
+
+Keep `--no-transactions`. Without it, a migration's column change and its data
+update end up in one SQL batch, and on an empty database the import fails
+with `Invalid column name 'PaymentStatus'` / `'ExchangeRate'`.
 
 ---
 

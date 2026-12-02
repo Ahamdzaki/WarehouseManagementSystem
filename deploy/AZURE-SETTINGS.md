@@ -62,7 +62,7 @@ If a required setting is missing, the app stops at startup and the log
    migrations with:
 
    ```powershell
-   dotnet ef migrations script --idempotent -o deploy/migrations.sql --project WMS.Infrastructure --startup-project WMS.WebAPI
+   dotnet ef migrations script --idempotent --no-transactions -o deploy/migrations.sql --project WMS.Infrastructure --startup-project WMS.WebAPI
    ```
 
 3. Under **Networking**, also enable *Allow Azure services and resources to

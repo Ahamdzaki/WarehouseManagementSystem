@@ -1,4 +1,8 @@
-﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -8,7 +12,6 @@ BEGIN
 END;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261116173307_AddProductRowVersionAndItemCheck'
@@ -21,6 +24,7 @@ BEGIN
         CONSTRAINT [PK_Categories] PRIMARY KEY ([CategoryId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -36,6 +40,7 @@ BEGIN
         CONSTRAINT [PK_Currencies] PRIMARY KEY ([CurrencyId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -53,6 +58,7 @@ BEGIN
         CONSTRAINT [PK_Customers] PRIMARY KEY ([CustomerId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -70,6 +76,7 @@ BEGIN
         CONSTRAINT [PK_Suppliers] PRIMARY KEY ([SupplierId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -83,6 +90,7 @@ BEGIN
         CONSTRAINT [PK_Units] PRIMARY KEY ([UnitId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -99,6 +107,7 @@ BEGIN
         CONSTRAINT [FK_ExchangeRates_Currencies_CurrencyId] FOREIGN KEY ([CurrencyId]) REFERENCES [Currencies] ([CurrencyId]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -124,6 +133,7 @@ BEGIN
         CONSTRAINT [FK_SalesInvoices_Customers_CustomerId] FOREIGN KEY ([CustomerId]) REFERENCES [Customers] ([CustomerId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -151,6 +161,7 @@ BEGIN
         CONSTRAINT [FK_Products_Units_UnitId] FOREIGN KEY ([UnitId]) REFERENCES [Units] ([UnitId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -170,6 +181,7 @@ BEGIN
         CONSTRAINT [FK_SalesInvoiceItems_SalesInvoices_SalesInvoiceId] FOREIGN KEY ([SalesInvoiceId]) REFERENCES [SalesInvoices] ([SalesInvoiceId]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -178,6 +190,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_Currencies_CurrencyCode] ON [Currencies] ([CurrencyCode]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -186,6 +199,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_ExchangeRates_CurrencyId_EffectiveDate] ON [ExchangeRates] ([CurrencyId], [EffectiveDate]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -194,6 +208,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Products_CategoryId] ON [Products] ([CategoryId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -202,6 +217,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Products_CurrencyId] ON [Products] ([CurrencyId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -210,6 +226,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Products_UnitId] ON [Products] ([UnitId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -218,6 +235,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SalesInvoiceItems_ProductId] ON [SalesInvoiceItems] ([ProductId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -226,6 +244,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SalesInvoiceItems_SalesInvoiceId] ON [SalesInvoiceItems] ([SalesInvoiceId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -234,6 +253,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SalesInvoices_CurrencyId] ON [SalesInvoices] ([CurrencyId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -242,6 +262,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SalesInvoices_CustomerId] ON [SalesInvoices] ([CustomerId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -250,6 +271,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_SalesInvoices_InvoiceNumber] ON [SalesInvoices] ([InvoiceNumber]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -259,11 +281,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261116173307_AddProductRowVersionAndItemCheck', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261116194658_AddIdentityTables'
@@ -277,6 +296,7 @@ BEGIN
         CONSTRAINT [PK_AspNetRoles] PRIMARY KEY ([Id])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -303,6 +323,7 @@ BEGIN
         CONSTRAINT [PK_AspNetUsers] PRIMARY KEY ([Id])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -318,6 +339,7 @@ BEGIN
         CONSTRAINT [FK_AspNetRoleClaims_AspNetRoles_RoleId] FOREIGN KEY ([RoleId]) REFERENCES [AspNetRoles] ([Id]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -333,6 +355,7 @@ BEGIN
         CONSTRAINT [FK_AspNetUserClaims_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -348,6 +371,7 @@ BEGIN
         CONSTRAINT [FK_AspNetUserLogins_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -362,6 +386,7 @@ BEGIN
         CONSTRAINT [FK_AspNetUserRoles_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -377,6 +402,7 @@ BEGIN
         CONSTRAINT [FK_AspNetUserTokens_AspNetUsers_UserId] FOREIGN KEY ([UserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE CASCADE
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -385,6 +411,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_AspNetRoleClaims_RoleId] ON [AspNetRoleClaims] ([RoleId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -393,6 +420,7 @@ IF NOT EXISTS (
 BEGIN
     EXEC(N'CREATE UNIQUE INDEX [RoleNameIndex] ON [AspNetRoles] ([NormalizedName]) WHERE [NormalizedName] IS NOT NULL');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -401,6 +429,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_AspNetUserClaims_UserId] ON [AspNetUserClaims] ([UserId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -409,6 +438,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_AspNetUserLogins_UserId] ON [AspNetUserLogins] ([UserId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -417,6 +447,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_AspNetUserRoles_RoleId] ON [AspNetUserRoles] ([RoleId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -425,6 +456,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [EmailIndex] ON [AspNetUsers] ([NormalizedEmail]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -433,6 +465,7 @@ IF NOT EXISTS (
 BEGIN
     EXEC(N'CREATE UNIQUE INDEX [UserNameIndex] ON [AspNetUsers] ([NormalizedUserName]) WHERE [NormalizedUserName] IS NOT NULL');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -442,11 +475,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261116194658_AddIdentityTables', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261116203430_AddRefreshTokens'
@@ -463,6 +493,7 @@ BEGIN
         CONSTRAINT [PK_RefreshTokens] PRIMARY KEY ([RefreshTokenId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -472,11 +503,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261116203430_AddRefreshTokens', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261117190406_AddStockMovements'
@@ -496,6 +524,7 @@ BEGIN
         CONSTRAINT [FK_StockMovements_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products] ([ProductId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -504,6 +533,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_StockMovements_ProductId_CreatedAt] ON [StockMovements] ([ProductId], [CreatedAt]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -513,11 +543,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261117190406_AddStockMovements', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261117195214_AddDualCurrencySalesInvoices'
@@ -525,6 +552,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [ExchangeRate] decimal(18,6) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -533,6 +561,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [ExchangeRateDate] datetime2 NOT NULL DEFAULT '0001-01-01T00:00:00.0000000';
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -541,6 +570,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [PaidAmountAfn] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -549,6 +579,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [PaidAmountUsd] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -557,6 +588,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [TotalAmountAfn] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -565,6 +597,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [TotalAmountUsd] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -573,6 +606,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [TotalPriceAfn] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -581,6 +615,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [TotalPriceUsd] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -589,6 +624,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [UnitPriceAfn] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -597,6 +633,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [UnitPriceUsd] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -686,6 +723,7 @@ BEGIN
                     INNER JOIN Currencies c ON c.CurrencyId = si.CurrencyId;
                 
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -695,11 +733,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261117195214_AddDualCurrencySalesInvoices', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261118163709_AddEmployees'
@@ -719,6 +754,7 @@ BEGIN
         CONSTRAINT [PK_Employees] PRIMARY KEY ([EmployeeId])
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -728,11 +764,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261118163709_AddEmployees', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261118164904_EmployeeAdded'
@@ -741,11 +774,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261118164904_EmployeeAdded', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261119091605_AddSalaryManagement'
@@ -768,6 +798,7 @@ BEGIN
         CONSTRAINT [FK_EmployeeSalaries_Employees_EmployeeId] FOREIGN KEY ([EmployeeId]) REFERENCES [Employees] ([EmployeeId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -787,6 +818,7 @@ BEGIN
         CONSTRAINT [FK_SalaryPayments_EmployeeSalaries_EmployeeSalaryId] FOREIGN KEY ([EmployeeSalaryId]) REFERENCES [EmployeeSalaries] ([EmployeeSalaryId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -795,6 +827,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_EmployeeSalaries_EmployeeId_SalaryMonth_SalaryYear] ON [EmployeeSalaries] ([EmployeeId], [SalaryMonth], [SalaryYear]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -803,6 +836,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SalaryPayments_EmployeeSalaryId] ON [SalaryPayments] ([EmployeeSalaryId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -812,11 +846,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261119091605_AddSalaryManagement', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261119093202_AddEmployeeSalaries'
@@ -825,11 +856,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261119093202_AddEmployeeSalaries', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261119094745_AddPurchaseManagement'
@@ -861,6 +889,7 @@ BEGIN
         CONSTRAINT [FK_PurchaseInvoices_Suppliers_SupplierId] FOREIGN KEY ([SupplierId]) REFERENCES [Suppliers] ([SupplierId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -884,6 +913,7 @@ BEGIN
         CONSTRAINT [FK_PurchaseInvoiceItems_PurchaseInvoices_PurchaseInvoiceId] FOREIGN KEY ([PurchaseInvoiceId]) REFERENCES [PurchaseInvoices] ([PurchaseInvoiceId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -892,6 +922,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_PurchaseInvoiceItems_ProductId] ON [PurchaseInvoiceItems] ([ProductId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -900,6 +931,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_PurchaseInvoiceItems_PurchaseInvoiceId] ON [PurchaseInvoiceItems] ([PurchaseInvoiceId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -908,6 +940,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_PurchaseInvoices_CurrencyId] ON [PurchaseInvoices] ([CurrencyId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -916,6 +949,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE UNIQUE INDEX [IX_PurchaseInvoices_InvoiceNumber] ON [PurchaseInvoices] ([InvoiceNumber]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -924,6 +958,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_PurchaseInvoices_SupplierId] ON [PurchaseInvoices] ([SupplierId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -933,11 +968,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261119094745_AddPurchaseManagement', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261124104929_AddSupplierPayments'
@@ -945,6 +977,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoices] ADD [PaymentStatus] nvarchar(20) NOT NULL DEFAULT N'Unpaid';
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -960,6 +993,7 @@ BEGIN
                     END;
                 
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -989,6 +1023,7 @@ BEGIN
         CONSTRAINT [FK_SupplierPayments_Suppliers_SupplierId] FOREIGN KEY ([SupplierId]) REFERENCES [Suppliers] ([SupplierId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -997,6 +1032,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SupplierPayments_CurrencyId] ON [SupplierPayments] ([CurrencyId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1005,6 +1041,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SupplierPayments_PurchaseInvoiceId] ON [SupplierPayments] ([PurchaseInvoiceId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1013,6 +1050,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_SupplierPayments_SupplierId_PaymentDate] ON [SupplierPayments] ([SupplierId], [PaymentDate]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1022,11 +1060,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261124104929_AddSupplierPayments', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125164813_AddCustomerPayments'
@@ -1034,6 +1069,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [PaymentStatus] nvarchar(20) NOT NULL DEFAULT N'Unpaid';
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1042,6 +1078,7 @@ IF NOT EXISTS (
 BEGIN
     UPDATE [SalesInvoices] SET [PaymentStatus] = CASE WHEN [PaidAmount] <= 0 THEN 'Unpaid' WHEN [PaidAmount] >= [TotalAmount] THEN 'Paid' ELSE 'PartiallyPaid' END
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1069,6 +1106,7 @@ BEGIN
         CONSTRAINT [FK_CustomerPayments_SalesInvoices_SalesInvoiceId] FOREIGN KEY ([SalesInvoiceId]) REFERENCES [SalesInvoices] ([SalesInvoiceId]) ON DELETE NO ACTION
     );
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1077,6 +1115,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_CustomerPayments_CurrencyId_PaymentDate] ON [CustomerPayments] ([CurrencyId], [PaymentDate]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1085,6 +1124,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_CustomerPayments_SalesInvoiceId_PaymentDate] ON [CustomerPayments] ([SalesInvoiceId], [PaymentDate]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1094,11 +1134,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125164813_AddCustomerPayments', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125170127_VerifyCustomerPaymentsSchema'
@@ -1107,11 +1144,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125170127_VerifyCustomerPaymentsSchema', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125182238_AddCustomerCreatorTracking'
@@ -1119,6 +1153,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [Customers] ADD [CreatedByUserId] uniqueidentifier NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1127,6 +1162,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Customers_CreatedAt] ON [Customers] ([CreatedAt]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1135,6 +1171,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Customers_CreatedByUserId] ON [Customers] ([CreatedByUserId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1143,6 +1180,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [Customers] ADD CONSTRAINT [FK_Customers_AspNetUsers_CreatedByUserId] FOREIGN KEY ([CreatedByUserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE NO ACTION;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1152,11 +1190,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125182238_AddCustomerCreatorTracking', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125183218_CreatedByAdded'
@@ -1165,11 +1200,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125183218_CreatedByAdded', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125190237_AddEmployeeCreatorTracking'
@@ -1177,6 +1209,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [Employees] ADD [CreatedByUserId] uniqueidentifier NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1185,6 +1218,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Employees_CreatedAt] ON [Employees] ([CreatedAt]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1193,6 +1227,7 @@ IF NOT EXISTS (
 BEGIN
     CREATE INDEX [IX_Employees_CreatedByUserId] ON [Employees] ([CreatedByUserId]);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1201,6 +1236,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [Employees] ADD CONSTRAINT [FK_Employees_AspNetUsers_CreatedByUserId] FOREIGN KEY ([CreatedByUserId]) REFERENCES [AspNetUsers] ([Id]) ON DELETE NO ACTION;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1210,11 +1246,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125190237_AddEmployeeCreatorTracking', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261125193011_All-Added'
@@ -1223,11 +1256,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261125193011_All-Added', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261129171702_ReplaceSalaryPeriodsWithSalaryDate'
@@ -1235,6 +1265,7 @@ IF NOT EXISTS (
 BEGIN
     DROP INDEX [IX_EmployeeSalaries_EmployeeId_SalaryMonth_SalaryYear] ON [EmployeeSalaries];
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1249,6 +1280,7 @@ BEGIN
     IF @var IS NOT NULL EXEC(N'ALTER TABLE [EmployeeSalaries] DROP CONSTRAINT ' + @var + ';');
     ALTER TABLE [EmployeeSalaries] ALTER COLUMN [SalaryMonth] int NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1263,6 +1295,7 @@ BEGIN
     IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [EmployeeSalaries] DROP CONSTRAINT ' + @var1 + ';');
     ALTER TABLE [EmployeeSalaries] ALTER COLUMN [SalaryYear] int NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1271,6 +1304,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [EmployeeSalaries] ADD [SalaryDate] date NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1279,6 +1313,7 @@ IF NOT EXISTS (
 BEGIN
     EXEC(N'CREATE UNIQUE INDEX [IX_EmployeeSalaries_EmployeeId_SalaryDate] ON [EmployeeSalaries] ([EmployeeId], [SalaryDate]) WHERE [SalaryDate] IS NOT NULL');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1288,11 +1323,8 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261129171702_ReplaceSalaryPeriodsWithSalaryDate', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
-BEGIN TRANSACTION;
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261202172545_InvoiceLineCurrencies'
@@ -1300,6 +1332,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoices] ADD [ExchangeRateIsManual] bit NOT NULL DEFAULT CAST(0 AS bit);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1308,6 +1341,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [ExchangeRate] decimal(18,6) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1316,6 +1350,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [LineCurrencyCode] nvarchar(3) NOT NULL DEFAULT N'';
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1324,6 +1359,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [LineTotal] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1332,6 +1368,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [LineUnitPrice] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1340,6 +1377,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [ProductCurrencyCode] nvarchar(3) NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1348,6 +1386,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [SalesInvoiceItems] ADD [ProductPrice] decimal(18,2) NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1356,6 +1395,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoices] ADD [ExchangeRateIsManual] bit NOT NULL DEFAULT CAST(0 AS bit);
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1364,6 +1404,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [ExchangeRate] decimal(18,6) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1372,6 +1413,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [LineCurrencyCode] nvarchar(3) NOT NULL DEFAULT N'';
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1380,6 +1422,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [LineTotal] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1388,6 +1431,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [LineUnitPrice] decimal(18,2) NOT NULL DEFAULT 0.0;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1396,6 +1440,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [ProductCurrencyCode] nvarchar(3) NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1404,6 +1449,7 @@ IF NOT EXISTS (
 BEGIN
     ALTER TABLE [PurchaseInvoiceItems] ADD [ProductPrice] decimal(18,2) NULL;
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1423,6 +1469,7 @@ BEGIN
     WHERE item.LineCurrencyCode = N'''';
     ');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1442,6 +1489,7 @@ BEGIN
     WHERE item.LineCurrencyCode = N'''';
     ');
 END;
+GO
 
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
@@ -1451,7 +1499,5 @@ BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261202172545_InvoiceLineCurrencies', N'10.0.14');
 END;
-
-COMMIT;
 GO
 
