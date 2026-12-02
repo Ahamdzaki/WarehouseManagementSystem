@@ -67,7 +67,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             salesInvoiceId,
             request.CurrencyId,
             request.Amount,
-            DateTime.UtcNow.Date,
+            KabulClock.Today,
             "Cash",
             null,
             null);
@@ -169,9 +169,9 @@ public class CustomerPaymentService : ICustomerPaymentService
             throw new BusinessRuleException(
                 "Only confirmed sales invoices can receive payments.");
 
-        var paymentDate = requestedPaymentDate?.Date ?? DateTime.UtcNow.Date;
+        var paymentDate = requestedPaymentDate?.Date ?? KabulClock.Today;
 
-        if (paymentDate == default || paymentDate > DateTime.UtcNow.Date)
+        if (paymentDate == default || paymentDate > KabulClock.Today)
             throw new ArgumentException(
                 "Payment date must be a valid date that is not in the future.");
 

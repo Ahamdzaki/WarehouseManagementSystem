@@ -5,6 +5,7 @@ using WMS.Core.Enums;
 using WMS.Core.Exceptions;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
+using WMS.Core.Utilities;
 
 namespace WMS.Infrastructure.Services;
 
@@ -157,7 +158,7 @@ public class EmployeeSalaryService : IEmployeeSalaryService
             EmployeeSalaryId = salary.EmployeeSalaryId,
             EmployeeSalary = salary,
             Amount = amount,
-            PaymentDate = (request.PaymentDate ?? DateTime.UtcNow).Date,
+            PaymentDate = (request.PaymentDate ?? KabulClock.Today).Date,
             Reference = request.Reference?.Trim(),
             Note = request.Note?.Trim(),
             CreatedAt = DateTime.UtcNow

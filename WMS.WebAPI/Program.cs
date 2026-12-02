@@ -51,6 +51,33 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
         .WithExposedHeaders("Content-Disposition");
 }));
 
+// Outside Development every deployment setting must be provided (for example
+// as Azure App Settings); stop at startup with a clear message otherwise.
+if (!builder.Environment.IsDevelopment())
+{
+    var missing = new List<string>();
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
+        missing.Add("ConnectionStrings__DefaultConnection");
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Key"]))
+        missing.Add("Jwt__Key");
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]))
+        missing.Add("Jwt__Issuer");
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Audience"]))
+        missing.Add("Jwt__Audience");
+    if (allowedFrontendOrigins.Length == 0)
+        missing.Add("Cors__AllowedOrigins__0");
+
+    if (missing.Count > 0)
+        throw new InvalidOperationException(
+            $"Missing required settings for the '{builder.Environment.EnvironmentName}' " +
+            $"environment: {string.Join(", ", missing)}. Add them as App Settings.");
+
+    // HMAC-SHA256 needs a key of at least 256 bits.
+    if (System.Text.Encoding.UTF8.GetByteCount(builder.Configuration["Jwt:Key"]!) < 32)
+        throw new InvalidOperationException(
+            "The Jwt__Key setting must be at least 32 characters long.");
+}
+
 // Register EF Core and connect to SQL Server.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(
@@ -261,6 +288,9 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 // Identity-backed administrator provisioning
 builder.Services.AddScoped<IAdminAccountService, AdminAccountService>();
 
+// GET /health answers 200 "Healthy" for Azure's health check; it reveals nothing else.
+builder.Services.AddHealthChecks();
+
 // Build application.
 var app = builder.Build();
 
@@ -270,6 +300,12 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.UseSwagger();
     app.UseSwaggerUI(options => options.DocumentTitle = PdfLabels.CompanyName);
+}
+
+// Browsers keep using HTTPS for the deployed site.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
 }
 
 // Redirect HTTP requests to HTTPS.
@@ -284,6 +320,7 @@ app.UseAuthorization();
 
 // Map controller routes.
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
 
 // Start application.
 app.Run();

@@ -116,7 +116,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
     {
         ValidateItems(request.Items);
 
-        var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
+        var invoiceDate = (request.InvoiceDate ?? KabulClock.Today).Date;
         var (supplier, currency) = await LoadHeaderAsync(
             request.SupplierId,
             request.CurrencyId);

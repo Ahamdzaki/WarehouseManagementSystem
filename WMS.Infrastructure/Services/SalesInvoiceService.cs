@@ -97,7 +97,7 @@ public class SalesInvoiceService : ISalesInvoiceService
     public async Task<SalesInvoiceResponse> CreateAsync(
         CreateSalesInvoiceRequest request)
     {
-        var invoiceDate = (request.InvoiceDate ?? DateTime.UtcNow).Date;
+        var invoiceDate = (request.InvoiceDate ?? KabulClock.Today).Date;
 
         var (customer, currency) = await LoadHeaderAsync(
             request.CustomerId,
