@@ -143,6 +143,9 @@ public class EmployeeSalaryService : IEmployeeSalaryService
         if (request.Amount <= 0)
             throw new ArgumentException("Payment amount must be greater than zero.");
 
+        var paymentDate = (request.PaymentDate ?? KabulClock.Today).Date;
+        KabulClock.EnsureNotFuture(paymentDate, "Payment date");
+
         var amount = Math.Round(
             request.Amount,
             2,
@@ -158,7 +161,7 @@ public class EmployeeSalaryService : IEmployeeSalaryService
             EmployeeSalaryId = salary.EmployeeSalaryId,
             EmployeeSalary = salary,
             Amount = amount,
-            PaymentDate = (request.PaymentDate ?? KabulClock.Today).Date,
+            PaymentDate = paymentDate,
             Reference = request.Reference?.Trim(),
             Note = request.Note?.Trim(),
             CreatedAt = DateTime.UtcNow

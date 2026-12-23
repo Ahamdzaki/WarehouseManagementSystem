@@ -12,4 +12,11 @@ public static class KabulClock
     // The Kabul date at a given UTC instant.
     public static DateTime TodayAt(DateTime utcNow) =>
         DateTime.SpecifyKind((utcNow + Offset).Date, DateTimeKind.Unspecified);
+
+    // Business dates may be today in Kabul or any earlier day, never later.
+    public static void EnsureNotFuture(DateTime date, string name)
+    {
+        if (date.Date > Today)
+            throw new ArgumentException($"{name} cannot be in the future.");
+    }
 }

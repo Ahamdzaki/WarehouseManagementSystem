@@ -2,6 +2,7 @@
 using WMS.Core.Entities;
 using WMS.Core.Interfaces.Repositories;
 using WMS.Core.Interfaces.Services;
+using WMS.Core.Utilities;
 
 namespace WMS.Infrastructure.Services
 {
@@ -32,6 +33,8 @@ namespace WMS.Infrastructure.Services
 
         public async Task<ExchangeRateResponse?> CreateAsync(CreateExchangeRateRequest request)
         {
+            KabulClock.EnsureNotFuture(request.EffectiveDate, "Exchange-rate date");
+
             // the currency must exist and be active
             var currency = await _currencyRepository.GetByIdAsync(request.CurrencyId);
 
@@ -58,6 +61,8 @@ namespace WMS.Infrastructure.Services
 
             if (rate == null)
                 return null;
+
+            KabulClock.EnsureNotFuture(request.EffectiveDate, "Exchange-rate date");
 
             rate.Rate = request.Rate;
             rate.EffectiveDate = request.EffectiveDate.Date;

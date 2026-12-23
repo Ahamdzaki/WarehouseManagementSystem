@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -178,6 +179,7 @@ public class AuthController : ControllerBase
 
     // REGISTER - Create the first administrator.
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.SignIn)]
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
@@ -235,6 +237,7 @@ public class AuthController : ControllerBase
 
     // LOGIN - Login using phone number and password.
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.SignIn)]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {

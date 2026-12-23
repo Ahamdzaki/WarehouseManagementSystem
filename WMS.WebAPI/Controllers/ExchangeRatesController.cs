@@ -36,7 +36,16 @@ namespace WMS.WebAPI.Controllers
         public async Task<ActionResult<ExchangeRateResponse>> CreateExchangeRate(
             CreateExchangeRateRequest request)
         {
-            var created = await _exchangeRateService.CreateAsync(request);
+            ExchangeRateResponse? created;
+
+            try
+            {
+                created = await _exchangeRateService.CreateAsync(request);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
 
             if (created == null)
                 return BadRequest("Currency not found or inactive.");
@@ -51,7 +60,16 @@ namespace WMS.WebAPI.Controllers
         public async Task<ActionResult<ExchangeRateResponse>> UpdateExchangeRate(
             Guid id, UpdateExchangeRateRequest request)
         {
-            var updated = await _exchangeRateService.UpdateAsync(id, request);
+            ExchangeRateResponse? updated;
+
+            try
+            {
+                updated = await _exchangeRateService.UpdateAsync(id, request);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
 
             if (updated == null)
                 return NotFound();

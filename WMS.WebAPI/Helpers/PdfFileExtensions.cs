@@ -13,7 +13,7 @@ public static class PdfFileExtensions
     private const string ExcelContentType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    // Download managers take PDF responses away from the page that asked for
+    // Download managers take file responses away from the page that asked for
     // them. A client that accepts this type gets the same file inside JSON.
     private const string WrappedContentType = "application/vnd.wms.file+json";
 
@@ -29,29 +29,9 @@ public static class PdfFileExtensions
                                 character is '-' or '_')
             .ToArray());
 
-        var dariFileName = $"{dariTitle.Replace(' ', '-')}-{safeNumber}.pdf";
-
-        controller.Response.Headers.Append(HeaderNames.Vary, HeaderNames.Accept);
-
-        var wrapped = controller.Request.GetTypedHeaders().Accept?.Any(
-            accept => accept.MediaType.Equals(
-                WrappedContentType, StringComparison.OrdinalIgnoreCase)) == true;
-
-        if (wrapped)
-        {
-            return new JsonResult(new
-            {
-                fileName = dariFileName,
-                contentType = PdfContentType,
-                content
-            })
-            {
-                ContentType = WrappedContentType
-            };
-        }
-
-        return Attachment(controller, content, PdfContentType,
-            dariFileName, $"{asciiTitle}-{safeNumber}.pdf");
+        return NamedFile(controller, content, PdfContentType,
+            $"{dariTitle.Replace(' ', '-')}-{safeNumber}.pdf",
+            $"{asciiTitle}-{safeNumber}.pdf");
     }
 
     // Excel files are named after the report and today's date in Kabul:
@@ -66,18 +46,37 @@ public static class PdfFileExtensions
         var shamsi = PersianFormat.ShamsiDate(today).Replace('/', '-');
         var gregorian = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        return Attachment(controller, content, ExcelContentType,
+        return NamedFile(controller, content, ExcelContentType,
             $"{dariTitle.Replace(' ', '-')}-{shamsi}.xlsx",
             $"{asciiTitle}-{gregorian}.xlsx");
     }
 
-    private static FileContentResult Attachment(
+    private static IActionResult NamedFile(
         ControllerBase controller,
         byte[] content,
         string contentType,
         string dariFileName,
         string asciiFileName)
     {
+        controller.Response.Headers.Append(HeaderNames.Vary, HeaderNames.Accept);
+
+        var wrapped = controller.Request.GetTypedHeaders().Accept?.Any(
+            accept => accept.MediaType.Equals(
+                WrappedContentType, StringComparison.OrdinalIgnoreCase)) == true;
+
+        if (wrapped)
+        {
+            return new JsonResult(new
+            {
+                fileName = dariFileName,
+                contentType,
+                content
+            })
+            {
+                ContentType = WrappedContentType
+            };
+        }
+
         var disposition = new ContentDispositionHeaderValue("attachment")
         {
             FileName = asciiFileName,

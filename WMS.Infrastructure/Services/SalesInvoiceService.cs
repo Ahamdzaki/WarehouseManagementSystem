@@ -98,6 +98,7 @@ public class SalesInvoiceService : ISalesInvoiceService
         CreateSalesInvoiceRequest request)
     {
         var invoiceDate = (request.InvoiceDate ?? KabulClock.Today).Date;
+        KabulClock.EnsureNotFuture(invoiceDate, "Invoice date");
 
         var (customer, currency) = await LoadHeaderAsync(
             request.CustomerId,
@@ -168,6 +169,7 @@ public class SalesInvoiceService : ISalesInvoiceService
 
         var invoiceDate =
             (request.InvoiceDate ?? invoice.InvoiceDate).Date;
+        KabulClock.EnsureNotFuture(invoiceDate, "Invoice date");
 
         var (customer, currency) = await LoadHeaderAsync(
             request.CustomerId,

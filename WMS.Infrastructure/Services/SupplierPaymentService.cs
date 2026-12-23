@@ -267,6 +267,8 @@ public class SupplierPaymentService : ISupplierPaymentService
         if (request.PaymentDate == default)
             throw new ArgumentException("Payment date is required.");
 
+        KabulClock.EnsureNotFuture(request.PaymentDate, "Payment date");
+
         if (string.IsNullOrWhiteSpace(request.PaymentMethod) ||
             !SupportedPaymentMethods.Contains(request.PaymentMethod.Trim()))
         {

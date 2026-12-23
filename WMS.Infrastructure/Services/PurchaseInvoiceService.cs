@@ -117,6 +117,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         ValidateItems(request.Items);
 
         var invoiceDate = (request.InvoiceDate ?? KabulClock.Today).Date;
+        KabulClock.EnsureNotFuture(invoiceDate, "Invoice date");
         var (supplier, currency) = await LoadHeaderAsync(
             request.SupplierId,
             request.CurrencyId);
@@ -179,6 +180,7 @@ public class PurchaseInvoiceService : IPurchaseInvoiceService
         ValidateItems(request.Items);
 
         var invoiceDate = (request.InvoiceDate ?? invoice.InvoiceDate).Date;
+        KabulClock.EnsureNotFuture(invoiceDate, "Invoice date");
         var (supplier, currency) = await LoadHeaderAsync(
             request.SupplierId,
             request.CurrencyId);

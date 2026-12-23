@@ -6,6 +6,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text;
 
 using WMS.Core.Identity;
@@ -38,6 +40,46 @@ if (builder.Environment.IsDevelopment() && allowedFrontendOrigins.Length == 0)
 {
     allowedFrontendOrigins = ["http://localhost:3000", "http://127.0.0.1:3000"];
 }
+
+// Sign-in attempts per client address, on top of Identity's per-account
+// lockout: stops trying many accounts, or locking Admins out on purpose.
+var signInPermitLimit = builder.Configuration.GetValue("RateLimiting:SignInPermitLimit", 10);
+var signInWindowMinutes = builder.Configuration.GetValue("RateLimiting:SignInWindowMinutes", 5);
+if (signInPermitLimit <= 0 || signInWindowMinutes <= 0)
+    throw new InvalidOperationException(
+        "RateLimiting:SignInPermitLimit and SignInWindowMinutes must be positive.");
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        // A sliding window does not say when a place frees up; the whole
+        // window is the longest wait.
+        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var known)
+            ? known
+            : TimeSpan.FromMinutes(signInWindowMinutes);
+        context.HttpContext.Response.Headers.RetryAfter =
+            ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            message = "Too many sign-in attempts. Please wait a few minutes and try again."
+        }, cancellationToken);
+    };
+
+    options.AddPolicy(RateLimitPolicies.SignIn, httpContext =>
+        RateLimitPartition.GetSlidingWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = signInPermitLimit,
+                Window = TimeSpan.FromMinutes(signInWindowMinutes),
+                SegmentsPerWindow = signInWindowMinutes,
+                QueueLimit = 0
+            }));
+});
 
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 {
@@ -313,6 +355,8 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 app.UseCors("Frontend");
+// After CORS, so a refused attempt still reaches the page as a readable 429.
+app.UseRateLimiter();
 
 // Authentication must come before authorization.
 app.UseAuthentication();
@@ -324,3 +368,9 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 // Start application.
 app.Run();
+
+// Named rate-limit policies, shared by Program and the controllers.
+public static class RateLimitPolicies
+{
+    public const string SignIn = "SignIn";
+}
